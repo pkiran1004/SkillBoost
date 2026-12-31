@@ -6,6 +6,6 @@ node_modules/
 test-results/
 playwright-report/
 coverage/
-media/
+/media/
 *.log
 next-env.d.ts

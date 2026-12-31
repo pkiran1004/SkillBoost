@@ -1,17 +1,11 @@
-# SkillBoost implementation plan
-Work in dependency order. A phase passes only with evidence in TESTING.md. See FEATURE_MATRIX.md for scope.
-1. Migrate isolated database, seed examples, verify password and session handling.
-2. Save professional interests, skills and target roles.
-3. Authorize taxonomy changes and account controls.
-4. Page through cards and filter by purpose.
-5. Persist note revisions and preview a study card before submission.
-6. Schedule steps against a deadline and share a plan.
-7. Check answers on server and schedule recall.
-8. Limit coauthor access and reject stale saves.
-9. Route consented prompts through configured providers with local fallback.
-10. Report actual counts and enforce switches on writes and reads.
-11. Award unique XP and identify missing career skills.
-12. Test narrow screens and restrict offline cache.
-13. Review origin, authorization, secrets and resource bounds.
-14. Exercise build, tests and CI against isolated infrastructure.
-15. Document deployment, recovery, release gaps and next verification.
+# SkillBoost delivery plan
+
+1. Provision isolated MySQL schema, seed editable domains and sample content. Verify repeat migrations and authentication.
+2. Apply one visibility policy to feeds, follows, shared links, comments, collections and media. Exercise request, approval and removal.
+3. Build learning workspace with Markdown cards, independent note snapshots, spaced review and a capacity-aware planner. Test infeasible deadlines.
+4. Connect practice, collaboration, optional integrations and audited administration. Keep outbound providers off until configured.
+5. Verify type checks, tests, mobile and desktop flows, production build and repository tree. Document outstanding acceptance criteria in FEATURE_MATRIX.md before any live deployment.
+
+## First development session
+
+The initial vertical workflows are implemented. The release is still open. Start from FEATURE_MATRIX.md. Prioritize real MySQL and hosting validation, media lifecycle and moderation, then taxonomy, richer planning, assessment and integrations. Run TESTING.md after changes. Release only after separate authorization and review.

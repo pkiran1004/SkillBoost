@@ -1,0 +1,25 @@
+# HTTP interface
+
+GET /api/health probes the domains table and returns 200 or 503. GET /api/media?id=ID reads the authorized local image or returns 404.
+
+POST /api expects application/json, an Origin matching APP_URL, and the HTTP-only sb cookie for authenticated operations. The action is the a field. For example, send the following from the same origin.
+
+~~~json
+{"a":"feed","mode":"Explore","domain":1,"search":"Docker","before":2147483647}
+~~~
+
+| Actions | Payload and result |
+| --- | --- |
+| init, register, login, code, reset, logout | init returns me, domains and flags. Signup needs email, password, handle, name, category, domain, private and consent. Use code with the emailed token and a new password for reset. |
+| creator, people, profile, inbox | handle or search. Profile changes require the full editable profile and confirm when becoming private. |
+| follow, cancel, approve, remove, block, unblock | handle identifies the other user |
+| feed | mode or id. Optional domain, search, difficulty, kind, before. Use next as the next cursor. |
+| write | title, body, kind, tech, domain, difficulty, audience, status. Updates require id and rev. Optional WebP data URI, alt and external opt-in. |
+| history, delete, liked, saved, learned, review, comments, comment, report, attempt | card id plus success, body or response as applicable |
+| plans, plan, task, reschedule, invite, revoke | Plan requires title, topics, start, deadline, weekday, weekend, level and interview. Mutations require id, rev and task index, dates or handle. |
+| groups, group, workspace, member, kick, document, removeDoc | name and goal for creation. Use gid for membership and notes, plus handle or title, body, id and rev as needed. |
+| summary | provider, consent and body. Returns summary and source. |
+| admin, flag, moderate, role, suspend, domain, toggleDomain | Privileged account required. Specify target id or name and role where appropriate. |
+| export, erase | Self only. Erase requires confirm equal to own handle. |
+
+Successful writes generally return an empty object. Error responses contain error. Expect 400 for invalid input, 401 for sign-in, 403 for policy denial, 409 for a stale edit, 413 for size, 429 for throttling. The server checks permissions independently of the UI.
