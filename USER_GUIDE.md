@@ -11,3 +11,11 @@
 **Collaborate.** Create a group with a shared goal and add approved followers. Group notes are separate from personal notes. Every member can edit. If a conflict occurs, copy your draft before refreshing and merging. Removing a member does not erase contributions.
 
 Use Settings to export core records or delete your account. Export omits media bytes, old revisions and shared group content. External image copies may persist.
+
+## Study materials
+
+1. Sign in. Select Materials on desktop or Files on mobile. Use All materials to search by title, category, subject or creator. My uploads filters the list to your documents.
+2. Choose Upload, select the category, and pick or drop one PDF, UTF-8 TXT or MD file. Edit the title and subject. The initial audience is Only me. Followers only requires an accepted follow. All members is available on public accounts and requires the reader to sign in.
+3. Choose Convert to cards after upload, or use Convert to cards on a file you own. Pick a PDF page range. The first ten pages are selected initially. Use smaller batches when more than 40 cards would be created.
+4. Review extracted text, uncheck unwanted excerpts, and edit headings or paragraphs. Save to Notes. Only the selected cards are saved, privately. Use the note menu to publish an independent copy. Scanned PDFs require OCR beforehand. Text extraction does not summarize, interpret diagrams or guarantee reading order in multi-column documents.
+5. Copy link shares a material page. A reader must still have permission. Download generates a fresh five-minute link specific to the viewer. Use Edit to change the audience and invalidate existing download links. Delete removes the source. Already downloaded copies and separate notes remain.

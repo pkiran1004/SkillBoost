@@ -8,4 +8,10 @@ Only public live posts on public profiles may be sent to ImgBB with explicit per
 
 Client preprocessing accepts JPEG, PNG and WebP up to 8 MB. It resizes to 1600 px and uploads WebP. The server bounds the encoded request, verifies the decoder format and pixel limit, and re-encodes. Current upload gates check prior usage against 25 per day, 50 MB per user and 1 GB overall. The last file can exceed the threshold. Track remaining disk space separately. Failed transactions may leave files without ledger entries. Reconcile storage and backups manually.
 
-Before public release add a strict nonce policy in place of inline script allowances, complete abuse monitoring, test account recovery against a real mail system, conduct independent authorization review and evaluate data retention, moderation and consent obligations. Do not assume the current short consent text meets local policy requirements.
+Before public release complete abuse monitoring, test account recovery against a real mail system, conduct independent authorization review and evaluate data retention, moderation and consent obligations. Do not assume the current short consent text meets local policy requirements.
+
+## Document protections in 0.2
+
+The HTML proxy issues a per-response script nonce. The document route uses attachment disposition, a sandboxed response policy, nosniff and private no-store caching. A download ticket is bound to the authenticated session, material UUID, revision and a five-minute expiry. The server rechecks the audience and blocks on every request. Do not log query strings or cookies. A shared material page is only a pointer and confers no permissions.
+
+Only authenticated accounts can upload. The limits are 5 MiB per file, 30 attempts per hour per account, 100 MiB per user and 2 GiB across tracked documents. A separate Node process checks PDF structure with a time and heap limit and rejects encrypted files and common active content. Text must decode as UTF-8. These checks cannot detect every malicious file. Enable malware scanning or quarantine before opening uploads to untrusted communities. Download files only from sources you trust. Enforce HTTPS and origin-aware request limits at the hosting edge. Previously downloaded files, independent cards and backups survive changes to a source document.

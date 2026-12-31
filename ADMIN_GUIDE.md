@@ -8,3 +8,7 @@
 6. Review event history and cron outcomes regularly. The console displays the latest 80 accounts and public posts, and 40 events. The remaining role labels currently share learner permissions. Group ownership and individual plan invitations govern collaboration.
 
 If email is unavailable restore SMTP configuration from the server. No web route bypasses the second step. Do not grant database access to moderators.
+
+## Study files
+
+The materials switch controls listing, upload, conversion and downloads. Manage categories in Categories. Deactivation prevents new categorization and does not delete historical files. Document limits and validation requirements are listed in SECURITY.md. No administrator override grants access to private study files.

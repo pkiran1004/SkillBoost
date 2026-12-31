@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef, useEffectEvent } from "react";
 import {
   House,
+  Files,
   Compass,
   NotebookPen,
   Route,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { api, Row, Card, Interview, notice } from "./shared";
+import { Materials } from "./materials";
 import { Groups } from "./groups";
 import { Account, Editor, Plans } from "./forms";
 import { progress } from "../lib/planner";
@@ -34,6 +36,7 @@ const links = [
   ["explore", "Explore", Compass],
   ["people", "People", Users],
   ["notes", "Notes", NotebookPen],
+  ["materials", "Materials", Files],
   ["plans", "Study plans", Route],
   ["interview", "Interview", Mic],
   ["review", "Review", Clock3],
@@ -196,7 +199,13 @@ export default function Workspace() {
       ) {
         start({});
         put({});
-        go("/");
+        go(
+          page === "materials" &&
+            slug &&
+            ["login", "code", "register"].includes(a)
+            ? "/materials/" + slug
+            : "/",
+        );
       } else if (a === "write") {
         start({});
         go(b.status === "note" ? "/notes" : "/library");
@@ -232,11 +241,13 @@ export default function Workspace() {
     ] ||
     "Home";
   const nav = links.filter(([k]) =>
-    k === "admin"
-      ? ["admin", "super", "moderator"].includes(me?.role)
-      : k === "interview"
-        ? flags.practice
-        : true,
+    k === "materials"
+      ? flags.materials
+      : k === "admin"
+        ? ["admin", "super", "moderator"].includes(me?.role)
+        : k === "interview"
+          ? flags.practice
+          : true,
   );
   const guest =
     !me && !["", "explore", "people", "u", "post", "settings"].includes(page);
@@ -420,6 +431,12 @@ export default function Workspace() {
                     </section>
                   )}
                   {page === "create" && <Editor ctx={ctx} />}
+                  {page === "materials" &&
+                    (flags.materials ? (
+                      <Materials key={me.id} ctx={ctx} uuid={slug} />
+                    ) : (
+                      <p>Study materials are unavailable.</p>
+                    ))}
                   {page === "groups" && <Groups ctx={ctx} />}
                   {page === "plans" && <Plans ctx={ctx} />}
                   {page === "notes" && (
@@ -698,6 +715,12 @@ export default function Workspace() {
             {l}
           </button>
         ))}
+        {flags.materials && (
+          <button onClick={() => go("/materials")}>
+            <Files />
+            Files
+          </button>
+        )}
         {flags.posts && (
           <button className="primary" onClick={() => edit()}>
             <Plus />

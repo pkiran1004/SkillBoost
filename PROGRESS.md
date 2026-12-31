@@ -9,3 +9,7 @@
 ## First development session
 
 The initial vertical workflows are implemented. The release is still open. Start from FEATURE_MATRIX.md. Prioritize real MySQL and hosting validation, media lifecycle and moderation, then taxonomy, richer planning, assessment and integrations. Run TESTING.md after changes. Release only after separate authorization and review.
+
+## Study materials update
+
+Added category-based document management, member-only file sharing, protected downloads, browser extraction, editable private cards and owner deletion. Next steps for operations include a hosting check for PDF parsing and disk persistence, malware scanning, and OCR for image-only documents.

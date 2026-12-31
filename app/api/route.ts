@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { pool, context, hash, Failure, check } from "../../lib/db";
+import { materials, purge } from "../../lib/materials";
 import { groups } from "../../lib/groups";
 import { auth } from "../../lib/auth";
 import { social } from "../../lib/social";
@@ -54,7 +55,8 @@ export async function POST(req: NextRequest) {
     await c.beginTransaction();
     const me = await db.session(),
       id = me?.id || 0,
-      cleanup: string[] = [];
+      cleanup: string[] = [],
+      removed: string[] = [];
     const flags = Object.fromEntries(
       (await q("SELECT * FROM flags")).map((r: any) => [r.name, !!r.enabled]),
     );
@@ -67,6 +69,16 @@ export async function POST(req: NextRequest) {
         flags,
         domains: await q("SELECT * FROM domains ORDER BY name"),
       };
+    else if (
+      [
+        "materials",
+        "editMaterial",
+        "download",
+        "removeMaterial",
+        "importCards",
+      ].includes(a)
+    )
+      data = await materials(db, me, a, b, flags, removed);
     else if (authAction) data = await auth(db, a, b, flags);
     else if (
       [
@@ -132,6 +144,10 @@ export async function POST(req: NextRequest) {
     else if (a === "export")
       data = {
         me,
+        materials: await q(
+          "SELECT uuid,title,subject,domain,audience,bytes FROM materials WHERE owner=?",
+          id,
+        ),
         cards: await q("SELECT * FROM cards WHERE owner=?", id),
         plans: await q("SELECT * FROM plans WHERE owner=?", id),
         attempts: await q("SELECT * FROM attempts WHERE uid=?", id),
@@ -145,10 +161,21 @@ export async function POST(req: NextRequest) {
         id,
       ))
         cleanup.push(row.media);
+      for (const item of await q(
+        "SELECT storageKey FROM materials WHERE owner=?",
+        id,
+      )) {
+        await q(
+          "INSERT IGNORE INTO material_cleanup VALUES(?)",
+          item.storageKey,
+        );
+        removed.push(item.storageKey);
+      }
       await q("DELETE FROM users WHERE id=?", id);
       data = { cookie: "" };
     } else check(false);
     await c.commit();
+    if (removed.length) await purge(removed, q);
     for (const key of cleanup) await discard(key);
     const { cookie, ...payload } = data;
     const res = NextResponse.json(payload, {

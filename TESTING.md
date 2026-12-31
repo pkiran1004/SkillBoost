@@ -5,10 +5,10 @@ Local verification on Node 24, Next.js 16, MariaDB 11.8.9 and headless Chromium.
 | Check | Result |
 | --- | --- |
 | npm ci, npm run lint, npm run check | Passed |
-| npm test | 5 passed. Capacity, rest days, infeasible dates, rescheduling, intervals and task splitting |
+| npm test | 8 passed. Document validation, expiry, text splitting, capacity, rest days, infeasible dates, rescheduling, intervals and task splitting |
 | npm run db twice | Passed. Studio seed available |
 | npm run build and /api/health | Passed |
-| Playwright | 4 passed. Admin code and disabled registration, social access and media revocation, desktop and mobile UI, group conflicts and practice |
+| Playwright | 7 passed. Mobile PDF conversion, category filters, authenticated downloads and revocation, admin code and disabled registration, social access and media revocation, desktop and mobile UI, group conflicts and practice |
 | npm audit --omit=dev | Reported zero known vulnerabilities during the local run |
 
 ## Reproduce

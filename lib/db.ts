@@ -17,7 +17,9 @@ export function pool() {
 export async function health() {
   await drizzle(pool()).execute(sql`SELECT id FROM domains LIMIT 1`);
 }
-export class Failure extends Error {}
+export class Failure extends Error {
+  status = 403;
+}
 export function check(
   ok: unknown,
   message = "Unavailable",

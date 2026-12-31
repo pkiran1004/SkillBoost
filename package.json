@@ -1,6 +1,6 @@
 {
   "name": "skillboost",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -10,7 +10,8 @@
     "db": "node migrate.mjs",
     "check": "tsc --noEmit",
     "lint": "eslint app lib tests e2e",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "postinstall": "node scripts/pdf-worker.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
@@ -20,6 +21,8 @@
     "mysql2": "^3.27.0",
     "next": "^16.5.3",
     "nodemailer": "^11.4.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

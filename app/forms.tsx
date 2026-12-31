@@ -31,7 +31,7 @@ export function Account({ ctx }: { ctx: Row }) {
         if (
           confirmPrivate &&
           !confirm(
-            "All public posts will become followers only, even if you switch back. External copies may remain accessible. Continue?",
+            "All public posts and study materials will become followers only, even if you switch back. External copies may remain accessible. Continue?",
           )
         )
           return;

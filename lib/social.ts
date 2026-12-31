@@ -12,6 +12,10 @@ export async function social({ q, one }: DB, a: string, b: any, id: number) {
       id,
     );
     if (!old.private && p.private) {
+      await q(
+        "UPDATE materials SET audience='followers',rev=rev+1 WHERE owner=? AND audience='public'",
+        id,
+      );
       check(
         b.confirm === true,
         "Confirm that all public posts will become followers only",

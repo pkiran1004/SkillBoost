@@ -9,3 +9,4 @@ coverage/
 /media/
 *.log
 next-env.d.ts
+/public/vendor/

@@ -23,3 +23,17 @@ POST /api expects application/json, an Origin matching APP_URL, and the HTTP-onl
 | export, erase | Self only. Erase requires confirm equal to own handle. |
 
 Successful writes generally return an empty object. Error responses contain error. Expect 400 for invalid input, 401 for sign-in, 403 for policy denial, 409 for a stale edit, 413 for size, 429 for throttling. The server checks permissions independently of the UI.
+
+## Study files
+
+All file operations require an active signed-in session. POST /api/materials accepts a same-origin multipart form with file, title, subject, domain (active numeric category), and audience (me, followers or public). Public means signed-in members here. Returns 201 with uuid. The following actions use JSON POST /api.
+
+| Action | Payload |
+| --- | --- |
+| materials | Optional uuid, mine, domain, search, before. Returns items, used bytes and next cursor. |
+| download | uuid. Fetch the returned relative GET /api/materials URL immediately with the same session. |
+| editMaterial | uuid, rev and updated title, domain, subject and audience |
+| importCards | Owner only. uuid, rev and 1–40 reviewed title/body pairs in cards. Returns count. |
+| removeMaterial | Owner only. uuid and rev. Removes access immediately and queues disk cleanup. |
+
+Share the /materials/UUID page only. Invalid, expired or unauthorized download URLs return 404. File storage identifiers are excluded from responses.

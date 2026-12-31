@@ -8,6 +8,14 @@ A social learning workspace for turning notes into lessons, practising interview
 
 ![Desktop feed with a Docker lesson](docs/home.png)
 
+## Study materials
+
+Select **Materials → Upload**, choose a category and add a PDF, TXT or Markdown file. Review page excerpts and save selected cards privately. Shared files use access-checked downloads. See the [walkthrough](USER_GUIDE.md#study-materials).
+
+![Categorized document library](docs/materials.png)
+
+[Mobile card review](docs/pdf-cards.png)
+
 ## Try a learning workflow
 
 1. Create a private account, choose a professional field and write a Markdown note.

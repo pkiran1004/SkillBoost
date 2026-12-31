@@ -21,3 +21,7 @@ The job removes up to 500 expired sessions and rate buckets per table and 100 tr
 Before updating, pause writes. Record the commit, export only this database through phpMyAdmin or mysqldump --single-transaction, and copy protected media and environment configuration to separate encrypted storage. Test a restore into a new database and directory. Compare counts and a sample private image through an approved and a denied session.
 
 For rollback, stop new writes, snapshot current state, redeploy the last verified commit and point it to the matching restored database and media. Reconcile intervening writes before reopening. Do not drop shared databases or restore the entire hosting account. Change to a custom production domain only after approval, DNS and SSL validation and updating APP_URL.
+
+### Study files
+
+Set MEDIA_DIR outside public_html. Preserve its materials subdirectory on redeploy and include it in encrypted backups. Confirm the Node runtime permits child processes, scripts/check-pdf.cjs is present, the PDF.js worker loads from /vendor/pdf.worker.min.mjs and the HTTP upload limit accommodates 5 MiB plus multipart headers. Run npm run db before switching versions. Check a two-page text PDF and revoke a follower's download in staging. The existing clean job retries up to 100 queued material deletions. Disable materials in Admin if protected storage or validation is unavailable.

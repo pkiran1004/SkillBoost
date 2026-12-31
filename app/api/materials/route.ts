@@ -1,0 +1,154 @@
+import { NextRequest } from "next/server";
+import { randomUUID } from "node:crypto";
+import { dirname } from "node:path";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { check, context, pool, Failure } from "../../../lib/db";
+import {
+  authorized,
+  materialPath,
+  maxBytes,
+  validateMeta,
+  validateFile,
+  validLink,
+} from "../../../lib/materials";
+export const dynamic = "force-dynamic";
+const headers = {
+  "Cache-Control": "private, no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Content-Security-Policy": "default-src 'none'; sandbox",
+};
+export async function GET(req: NextRequest) {
+  const c = await pool().getConnection();
+  try {
+    const db = context(c, req),
+      me = await db.session(),
+      p = req.nextUrl.searchParams;
+    check(
+      me &&
+        (await db.one(
+          "SELECT name FROM flags WHERE name='materials' AND enabled=1",
+        )),
+    );
+    const row = await authorized(db, me.id, p.get("uuid") || "");
+    check(validLink(db.sid, row, Number(p.get("expires")), p.get("sig") || ""));
+    const file = await readFile(materialPath(row.storageKey));
+    const name =
+      row.title.replace(/[^a-z0-9 _-]/gi, "_").slice(0, 90) +
+      "." +
+      row.extension;
+    return new Response(new Uint8Array(file), {
+      headers: {
+        ...headers,
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": 'attachment; filename="' + name + '"',
+        "Content-Length": String(file.length),
+      },
+    });
+  } catch {
+    return new Response(null, { status: 404, headers });
+  } finally {
+    c.release();
+  }
+}
+export async function POST(req: NextRequest) {
+  const c = await pool().getConnection();
+  let written = "";
+  try {
+    check(
+      process.env.APP_URL &&
+        req.headers.get("origin") === process.env.APP_URL &&
+        req.headers.get("content-type")?.startsWith("multipart/form-data;"),
+      "Invalid request.",
+    );
+    check(
+      Number(req.headers.get("content-length") || Infinity) <= maxBytes + 16384,
+      "Maximum file size is 5 MB.",
+      413,
+    );
+    const db = context(c, req),
+      { one, q } = db;
+    await c.beginTransaction();
+    const me = await db.session();
+    check(me, "Sign in to upload.", 401);
+    check(
+      await one("SELECT name FROM flags WHERE name='materials' AND enabled=1"),
+      "Uploads disabled.",
+    );
+    const bucket =
+      "materials-" + me.id + "-" + Math.floor(Date.now() / 3600000);
+    await q(
+      "INSERT INTO limits_store VALUES(?,1,NOW()+INTERVAL 1 HOUR) ON DUPLICATE KEY UPDATE hits=hits+1",
+      bucket,
+    );
+    const count = await one(
+      "SELECT hits FROM limits_store WHERE bucket=?",
+      bucket,
+    );
+    await c.commit();
+    check(count.hits <= 30, "Hourly upload limit reached.", 429);
+    const form = await req.formData(),
+      file = form.get("file");
+    check(file instanceof File, "Select a document.", 400);
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const bytes = Buffer.from(await file.arrayBuffer());
+    await validateFile(bytes, ext);
+    await c.beginTransaction();
+    const current = await db.session();
+    check(current?.id === me.id);
+    const meta = await validateMeta(db, current, {
+      ...Object.fromEntries(form),
+      domain: Number(form.get("domain")),
+    });
+    check(
+      await one(
+        "SELECT name FROM flags WHERE name='materials' AND enabled=1 FOR UPDATE",
+      ),
+    );
+    const usage = await one(
+      "SELECT SUM(bytes) total,SUM(IF(owner=?,bytes,0)) personal FROM materials",
+      me.id,
+    );
+    check(
+      Number(usage.personal) + file.size <= 100 * 1024 * 1024 &&
+        Number(usage.total) + file.size <= 2 * 1024 ** 3,
+      "Storage limit reached. Remove files or contact the administrator.",
+    );
+    const key = randomUUID(),
+      uuid = randomUUID(),
+      path = materialPath(key);
+    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    await writeFile(path, bytes, { flag: "wx", mode: 0o600 });
+    written = path;
+    await q(
+      "INSERT INTO materials(uuid,storageKey,owner,domain,title,subject,extension,bytes,audience) VALUES(?,?,?,?,?,?,?,?,?)",
+      uuid,
+      key,
+      me.id,
+      meta.domain,
+      meta.title,
+      meta.subject,
+      ext,
+      file.size,
+      meta.audience,
+    );
+    await c.commit();
+    written = "";
+    return Response.json({ uuid }, { headers, status: 201 });
+  } catch (e: any) {
+    await c.rollback();
+    if (written)
+      await unlink(written).catch(() => console.warn("untracked_material"));
+    return Response.json(
+      {
+        error:
+          e instanceof Failure
+            ? e.message
+            : "Upload failed. Check the file and category.",
+      },
+      { headers, status: e instanceof Failure ? e.status : 400 },
+    );
+  } finally {
+    c.release();
+  }
+}

@@ -21,6 +21,17 @@ try {
     for (const table of ["sessions", "limits_store"])
       await q("DELETE FROM " + table + " WHERE expires<NOW() LIMIT 500");
     if (process.env.MEDIA_DIR && isAbsolute(process.env.MEDIA_DIR)) {
+      for (const { storageKey } of await q(
+        "SELECT storageKey FROM material_cleanup LIMIT 100",
+      )) {
+        if (!/^[a-f0-9-]{36}$/.test(storageKey)) continue;
+        try {
+          await unlink(join(process.env.MEDIA_DIR, "materials", storageKey));
+        } catch (e) {
+          if (e.code !== "ENOENT") continue;
+        }
+        await q("DELETE FROM material_cleanup WHERE storageKey=?", storageKey);
+      }
       for (const row of await q(
         "SELECT storageKey FROM uploads LEFT JOIN cards ON media=storageKey WHERE cards.id IS NULL AND uploads.created<NOW()-INTERVAL 1 DAY LIMIT 100",
       )) {
@@ -40,6 +51,7 @@ try {
     await db.beginTransaction();
     for (const f of [
       "registration",
+      "materials",
       "posts",
       "comments",
       "images",
@@ -56,6 +68,7 @@ try {
         f,
         [
           "registration",
+          "materials",
           "posts",
           "comments",
           "images",

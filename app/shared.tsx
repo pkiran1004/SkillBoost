@@ -194,6 +194,19 @@ export function Card({
           <Markdown
             components={{
               img: () => null,
+              a: ({ href, children }) =>
+                href && /^https:\/\//i.test(href) ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow ugc"
+                    title={href}
+                  >
+                    {children} ↗
+                  </a>
+                ) : (
+                  <span>{children}</span>
+                ),
               pre: ({ children }) => (
                 <pre>
                   <button
