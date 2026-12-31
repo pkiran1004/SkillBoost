@@ -18,3 +18,7 @@ flowchart TD
 POST requests use an exact configured origin and a single pooled connection. The session, object permissions and state change share a transaction. Media rechecks the current card policy on reads. lib/db.ts contains the shared visibility rule. The health check uses Drizzle. Business queries use parameterized mysql2 statements and fixed server-selected clauses. DB pool maximum is four per process. Some optional network calls hold a connection until completion. Measure contention in staging before broader rollout.
 
 Plans use local ISO calendar dates and integer minutes, splitting tasks across available days. Input order defines prerequisites. The recommendation pass orders each recent page by primary field. Following remains in reverse creation ID order. MySQL stores private progress independently from public posts.
+
+## Study and community tools
+
+The browser renders PDF pages and extracts text for selected study actions. Resume matching runs locally. Saving a quiz or roadmap persists selected learning data. The API handles scoring, access checks and collaboration. Background backup execution relies on an external scheduler. See HOSTINGER_DEPLOYMENT.md for recovery.

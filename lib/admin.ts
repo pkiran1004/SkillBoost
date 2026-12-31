@@ -18,13 +18,13 @@ export async function admin(
         "SELECT id,handle,role,disabled FROM users WHERE email IS NOT NULL ORDER BY id DESC LIMIT 80",
       ),
       posts: await q(
-        "SELECT id,title,status FROM cards WHERE audience='public' AND status IN ('live','hidden') ORDER BY id DESC LIMIT 80",
+        "SELECT id,title,status FROM cards WHERE audience='public' AND status IN ('live','hidden','pending') ORDER BY id DESC LIMIT 80",
       ),
       events: await q("SELECT * FROM events ORDER BY id DESC LIMIT 40"),
     };
   if (a === "moderate")
     await q(
-      "UPDATE cards SET status=IF(status='live','hidden','live'),rev=rev+1 WHERE id=? AND audience='public' AND status IN ('hidden','live')",
+      "UPDATE cards SET status=IF(status='live','hidden','live'),rev=rev+1 WHERE id=? AND audience='public' AND status IN ('hidden','live','pending')",
       num.parse(b.id),
     );
   else {
@@ -38,6 +38,11 @@ export async function admin(
       await q("UPDATE domains SET active=1-active WHERE id=?", num.parse(b.id));
     if (a === "flag") {
       check(Object.hasOwn(flags, b.name));
+      if (b.name === "messaging" && !flags.messaging)
+        check(
+          /^[a-f0-9]{64}$/i.test(process.env.SB_DATA_KEY || ""),
+          "Configure SB_DATA_KEY first.",
+        );
       await q("UPDATE flags SET enabled=1-enabled WHERE name=?", b.name);
     }
     if (a === "suspend" || a === "role") {

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { CardTools, Poll } from "./extras";
 import Markdown from "react-markdown";
 import {
   Bookmark,
@@ -106,7 +107,8 @@ export function Card({
           <span>
             {c.name}
             <small>
-              @{c.handle} · {c.audience}
+              @{c.handle} {c.badge ? "✓" : ""} · {c.audience}{" "}
+              {c.status !== "live" ? c.status : ""}
             </small>
           </span>
         </button>
@@ -168,6 +170,8 @@ export function Card({
           </details>
         )}
       </div>
+      {c.coauthor && <small>Coauthored with @{c.coauthor}</small>}
+      {c.reason && <small className="reason">{c.reason}</small>}
       <section className="lesson">
         <div className="row">
           <span className="badge">
@@ -179,7 +183,9 @@ export function Card({
           </small>
         </div>
         <h2>{c.title || "Your lesson title"}</h2>
-        {c.kind === "Video" ? (
+        {c.kind === "Poll" && !preview && me ? (
+          <Poll c={c} />
+        ) : c.kind === "Video" ? (
           flags.video && (
             <iframe
               title={c.title}
@@ -194,6 +200,21 @@ export function Card({
           <Markdown
             components={{
               img: () => null,
+              p: ({ children }) => (
+                <p>
+                  {typeof children === "string"
+                    ? children
+                        .split(/(==[^=]+==)/)
+                        .map((x, i) =>
+                          x.startsWith("==") ? (
+                            <mark key={i}>{x.slice(2, -2)}</mark>
+                          ) : (
+                            x
+                          ),
+                        )
+                    : children}
+                </p>
+              ),
               a: ({ href, children }) =>
                 href && /^https:\/\//i.test(href) ? (
                   <a
@@ -235,6 +256,18 @@ export function Card({
             alt={c.alt}
             src={c.image || c.externalUrl || "/api/media?id=" + c.id}
           />
+        )}
+        {!!c.slideCount && (
+          <div className="carousel">
+            {Array.from({ length: c.slideCount }, (_, i) => (
+              <img
+                key={i}
+                loading="lazy"
+                src={"/api/media?id=" + c.id + "&slide=" + (i + 1)}
+                alt={c.title + " · " + (i + 1)}
+              />
+            ))}
+          </div>
         )}
         {c.topic && <small>#{c.topic}</small>}
       </section>
@@ -304,6 +337,7 @@ export function Card({
               <Play /> Practice answer <ArrowRight />
             </button>
           )}
+          {me && <CardTools c={c} ctx={ctx} />}
           {comments && (
             <form
               onSubmit={async (e) => {

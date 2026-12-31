@@ -19,3 +19,21 @@ Use Settings to export core records or delete your account. Export omits media b
 3. Choose Convert to cards after upload, or use Convert to cards on a file you own. Pick a PDF page range. The first ten pages are selected initially. Use smaller batches when more than 40 cards would be created.
 4. Review extracted text, uncheck unwanted excerpts, and edit headings or paragraphs. Save to Notes. Only the selected cards are saved, privately. Use the note menu to publish an independent copy. Scanned PDFs require OCR beforehand. Text extraction does not summarize, interpret diagrams or guarantee reading order in multi-column documents.
 5. Copy link shares a material page. A reader must still have permission. Download generates a fresh five-minute link specific to the viewer. Use Edit to change the audience and invalidate existing download links. Delete removes the source. Already downloaded copies and separate notes remain.
+
+## Your learning loop
+
+On mobile open **Create** to upload a file or choose PDF to cards. On desktop use Materials. Select excerpts and expand **Study from selected pages**. Try a key-sentence summary, flip a flashcard, search matching passages in Ask PDF or rehearse an interview prompt. Create private quiz saves questions separately and opens the review queue. Save any unsaved card edits before leaving the page.
+
+Open **Learning** for a ten-minute session. Wrong answers return to the private queue and appear in Mistakes. Correct recall doubles the interval up to 90 days. The challenge tab is separate. Each of the 16 Studio questions counts once per calendar week. The public leaderboard requires an explicit opt-in under Privacy on a public account. Review streaks, the 30-day calendar, scores by topic, monthly reports and your posts under Report. Interview keyword coverage and practice scores are study aids.
+
+In **Career planner**, paste your skills or load a resume PDF locally, paste the job description, and review the suggested gaps. Adjust topics, experience, daily time and date before creating a plan. The comparison checks literal terms from the technology list. The resume and job description stay in the page. Saved plan fields include the role and selected topics.
+
+## Create and connect
+
+- Choose **Create** for a post, note, file, deck, quiz, plan, group, story or poll. Put each poll option on its own line. Story visibility ends 24 hours after creation. Owners retain their records.
+- Use the writing toolbar to wrap selected text in Markdown. Recovery stores an unfinished text copy after a short pause. Use the explicit Save or Publish action for the final version.
+- Expand **Study tools and sharing** on a card to organize it, add up to four extra images to your own card, build a quiz or use level-based prompts. Use **Present** to hide surrounding controls. Arrow keys move between loaded cards.
+- Eligible public posts can appear on another profile as a credited repost. Coauthorship requires an invitation to a public follower and acceptance in Notifications. Changing the original text or restricting the audience removes coauthor attribution.
+- Search finds people, subjects, documents, notes and plans. Public learners who opt in to matching are listed by field. Set your profile photo, cover, project highlights, skills and HTTPS portfolio under Privacy.
+- **Notifications** includes study reminders, comments, requests and device notices. Mutual followers can challenge one another. Both need to accept before weekly points are compared. When messaging is configured, the selected conversation refreshes every 20 seconds. Blocking prevents further exchanges. Review unrecognized sign-ins under Privacy and revoke other sessions.
+- Materials now includes Bookmarks and History. Opening, converting or downloading a document records a file access. Authors can disable reader access to file bytes while keeping the title listed, or add viewer watermarks to shared PDFs. The owner always retains access.

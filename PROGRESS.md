@@ -13,3 +13,7 @@ The initial vertical workflows are implemented. The release is still open. Start
 ## Study materials update
 
 Added category-based document management, member-only file sharing, protected downloads, browser extraction, editable private cards and owner deletion. Next steps for operations include a hosting check for PDF parsing and disk persistence, malware scanning, and OCR for image-only documents.
+
+## 0.3 development preview
+
+The learning, community and operations upgrades passed local checks in TESTING.md. Review FEATURE_MATRIX.md before rollout. Next validate provider callbacks, delivery, antivirus signatures, backup scheduling and host limits on isolated staging.

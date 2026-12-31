@@ -18,7 +18,7 @@ try {
       process.argv[3],
     );
   } else if (process.argv[2] === "clean") {
-    for (const table of ["sessions", "limits_store"])
+    for (const table of ["sessions", "limits_store", "oauth_states"])
       await q("DELETE FROM " + table + " WHERE expires<NOW() LIMIT 500");
     if (process.env.MEDIA_DIR && isAbsolute(process.env.MEDIA_DIR)) {
       for (const { storageKey } of await q(
@@ -33,7 +33,7 @@ try {
         await q("DELETE FROM material_cleanup WHERE storageKey=?", storageKey);
       }
       for (const row of await q(
-        "SELECT storageKey FROM uploads LEFT JOIN cards ON media=storageKey WHERE cards.id IS NULL AND uploads.created<NOW()-INTERVAL 1 DAY LIMIT 100",
+        "SELECT storageKey FROM uploads LEFT JOIN cards ON media=storageKey WHERE cards.id IS NULL AND NOT EXISTS(SELECT 1 FROM preferences WHERE avatar=uploads.storageKey OR cover=uploads.storageKey) AND NOT EXISTS(SELECT 1 FROM slides WHERE slides.storageKey=uploads.storageKey) AND uploads.created<NOW()-INTERVAL 1 DAY LIMIT 100",
       )) {
         if (!/^[a-f0-9-]{36}$/.test(row.storageKey)) continue;
         try {
@@ -49,6 +49,10 @@ try {
     for (const stmt of readFileSync("schema.sql", "utf8").split(";"))
       if (stmt.trim()) await q(stmt);
     await db.beginTransaction();
+    await q("INSERT IGNORE INTO platform(id) VALUES(1)");
+    await q(
+      "INSERT IGNORE INTO flags VALUES ('maintenance',0),('messaging',0),('approval',0)",
+    );
     for (const f of [
       "registration",
       "materials",
@@ -146,6 +150,26 @@ try {
           body,
           answer,
           answer ? "Interview" : "Lesson",
+        );
+    }
+    for (const [domain, names] of [
+      [
+        1,
+        "Linux,Docker,Kubernetes,AWS,Terraform,Ansible,Git,GitHub Actions,Jenkins,CI/CD,Prometheus,Grafana",
+      ],
+      [
+        2,
+        "API Testing,SQL,Postman,Regression,Agile,SDLC,STLC,Selenium,Playwright",
+      ],
+      [4, "Python,Django,FastAPI"],
+      [5, "JavaScript,React,TypeScript,Node.js"],
+      [10, "Bluetooth,Android Auto,CarPlay,CAN"],
+    ]) {
+      for (const name of names.split(","))
+        await q(
+          "INSERT IGNORE INTO technologies(domain,name) SELECT id,? FROM domains WHERE id=?",
+          name,
+          domain,
         );
     }
     await db.commit();

@@ -54,12 +54,10 @@ test("category, PDF upload, selectable extraction, saved notes and download on m
   );
   await page.getByLabel("Card 2", { exact: true }).uncheck();
   await page.getByLabel("Card title 1").fill("Image layers");
-  await page
-    .locator(".materials section")
-    .screenshot({
-      path: "docs/pdf-cards.png",
-      style: "nav {visibility:hidden}",
-    });
+  await page.locator(".materials section").screenshot({
+    path: "docs/pdf-cards.png",
+    style: "nav {visibility:hidden}",
+  });
   await page.getByText("Save 1 private card").click();
   await expect(page.getByText("Image layers")).toBeVisible();
   const notes = await (await api(context, "feed", { mode: "Notes" })).json();

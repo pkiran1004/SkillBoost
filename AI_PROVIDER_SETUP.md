@@ -8,3 +8,5 @@ All core workflows run with no provider credentials. Local fallback returns up t
 4. Limit is five calls per user per rolling day and 50 globally per UTC day. Timeouts, missing configuration and quotas return the local excerpt. OpenRouter requires the free suffix. The other adapters rely on operator approval. Disable the flag and remove credentials to stop access.
 
 There is no automated billing verification or age gate. No live provider was contacted during development. Cloudflare, custom endpoints, Ollama, generated interviews and automated rubric grading remain outstanding.
+
+Level-based explanations also use the selected external provider. Review the text before confirming transmission. Local passage matching, keyword quizzes and resume skill matching work without a provider.

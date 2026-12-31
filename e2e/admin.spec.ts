@@ -55,6 +55,12 @@ test("privileged login requires a second code and flags reject writes", async ({
     expect(code).toBeTruthy();
     expect((await send("code", { code })).status()).toBe(200);
     expect((await send("admin")).status()).toBe(200);
+    expect((await send("ops")).status()).toBe(200);
+    if (process.env.SB_DATA_KEY)
+      expect((await send("flag", { name: "messaging" })).status()).toBe(200);
+    await send("flag", { name: "maintenance" });
+    expect((await send("admin")).status()).toBe(200);
+    await send("flag", { name: "maintenance" });
     expect((await send("code", { code })).status()).toBe(403);
     await send("flag", { name: "registration" });
     expect(

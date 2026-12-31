@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
@@ -31,8 +32,32 @@ export async function GET(req: NextRequest) {
         )),
     );
     const row = await authorized(db, me.id, p.get("uuid") || "");
+    check(
+      !(await db.one(
+        "SELECT name FROM flags WHERE name='maintenance' AND enabled=1",
+      )),
+    );
+    check(row.owner === me.id || row.downloadable);
     check(validLink(db.sid, row, Number(p.get("expires")), p.get("sig") || ""));
-    const file = await readFile(materialPath(row.storageKey));
+    let file: Buffer = await readFile(materialPath(row.storageKey));
+    if (row.watermark && row.extension === "pdf" && row.owner !== me.id) {
+      const { PDFDocument, rgb } = await import("pdf-lib");
+      const pdf = await PDFDocument.load(file);
+      for (const page of pdf.getPages())
+        page.drawText(
+          "SkillBoost / @" +
+            me.handle +
+            " / " +
+            new Date().toISOString().slice(0, 10),
+          { x: 12, y: 12, size: 9, color: rgb(0.28, 0.28, 0.42), opacity: 0.7 },
+        );
+      file = Buffer.from(await pdf.save());
+    }
+    await db.q(
+      "INSERT INTO file_history(uid,material,opened) VALUES(?,?,NOW()) ON DUPLICATE KEY UPDATE opened=NOW()",
+      me.id,
+      row.id,
+    );
     const name =
       row.title.replace(/[^a-z0-9 _-]/gi, "_").slice(0, 90) +
       "." +
@@ -72,6 +97,12 @@ export async function POST(req: NextRequest) {
     const me = await db.session();
     check(me, "Sign in to upload.", 401);
     check(
+      !(await one(
+        "SELECT name FROM flags WHERE name='maintenance' AND enabled=1",
+      )),
+      "Maintenance in progress.",
+    );
+    check(
       await one("SELECT name FROM flags WHERE name='materials' AND enabled=1"),
       "Uploads disabled.",
     );
@@ -92,6 +123,23 @@ export async function POST(req: NextRequest) {
     check(file instanceof File, "Select a document.", 400);
     const ext = file.name.split(".").pop()?.toLowerCase() || "";
     const bytes = Buffer.from(await file.arrayBuffer());
+    if (process.env.CLAMSCAN_PATH) {
+      const clean = await new Promise<boolean>((done) => {
+        const child = execFile(
+          process.env.CLAMSCAN_PATH!,
+          ["--no-summary", "-"],
+          {
+            timeout: 12000,
+            killSignal: "SIGKILL",
+            env: { NODE_ENV: "production" },
+          },
+          (err) => done(!err),
+        );
+        child.stdin?.on("error", () => done(false));
+        child.stdin?.end(bytes);
+      });
+      check(clean, "Malware scan failed or detected unsafe content.");
+    }
     await validateFile(bytes, ext);
     await c.beginTransaction();
     const current = await db.session();
@@ -131,6 +179,12 @@ export async function POST(req: NextRequest) {
       ext,
       file.size,
       meta.audience,
+    );
+    await q(
+      "INSERT INTO file_policy SELECT id,?,? FROM materials WHERE uuid=?",
+      form.get("downloadable") !== "false",
+      form.get("watermark") === "true",
+      uuid,
     );
     await c.commit();
     written = "";

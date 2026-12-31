@@ -1,7 +1,9 @@
+import { extraProfile } from "./settings";
 import { z } from "zod";
 import { check, type DB } from "./db";
 import { profile, handle } from "./auth";
-export async function social({ q, one }: DB, a: string, b: any, id: number) {
+export async function social(db: DB, a: string, b: any, id: number) {
+  const { q, one } = db;
   if (a === "profile") {
     const p = profile.parse(b);
     check(
@@ -12,6 +14,13 @@ export async function social({ q, one }: DB, a: string, b: any, id: number) {
       id,
     );
     if (!old.private && p.private) {
+      await q("UPDATE preferences SET ranked=0,matchable=0 WHERE uid=?", id);
+      await q(
+        "DELETE FROM collaborators WHERE uid=? OR card IN (SELECT id FROM cards WHERE owner=?)",
+        id,
+        id,
+      );
+      await q("DELETE FROM reposts WHERE uid=?", id);
       await q(
         "UPDATE materials SET audience='followers',rev=rev+1 WHERE owner=? AND audience='public'",
         id,
@@ -88,6 +97,20 @@ export async function social({ q, one }: DB, a: string, b: any, id: number) {
       id,
       u.id,
     );
+    await q(
+      "DELETE x FROM collaborators x JOIN cards c ON x.card=c.id WHERE (x.uid=? AND c.owner=?) OR (x.uid=? AND c.owner=?)",
+      id,
+      u.id,
+      u.id,
+      id,
+    );
+    await q(
+      "DELETE FROM duels WHERE (host=? AND guest=?) OR (guest=? AND host=?)",
+      id,
+      u.id,
+      id,
+      u.id,
+    );
     await q("INSERT IGNORE INTO links VALUES(?,?,'blocked')", id, u.id);
     await q(
       "DELETE FROM members WHERE uid=? AND gid IN (SELECT id FROM groups_study WHERE owner=?)",
@@ -133,6 +156,7 @@ export async function social({ q, one }: DB, a: string, b: any, id: number) {
     return {
       creator: {
         ...u,
+        ...(await extraProfile(db, u.id)),
         state,
         ...(await one(
           "SELECT COUNT(IF(dst=?,1,NULL)) followers, COUNT(IF(src=?,1,NULL)) following FROM links WHERE (src=? OR dst=?) AND state='accepted'",

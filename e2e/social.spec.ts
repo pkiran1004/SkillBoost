@@ -126,7 +126,11 @@ test("desktop and mobile layout, sign up, notes, planner and admin", async ({
   await page.getByText("I accept", { exact: false }).click();
   await page.getByText("Join SkillBoost").click();
   await expect(page.getByText("Welcome, Tester")).toBeVisible();
-  await page.locator("nav").getByText("Notes").click();
+  await page.locator("nav").getByText("Learning").click();
+  await page
+    .locator("main")
+    .getByRole("button", { name: "Notes", exact: true })
+    .click();
   await page.getByText("Add private note").click();
   await page.getByLabel("Title").fill("Test note");
   await page
@@ -134,7 +138,11 @@ test("desktop and mobile layout, sign up, notes, planner and admin", async ({
     .fill("Only I can see this");
   await page.getByText("Save note").click();
   await expect(page.getByText("Test note")).toBeVisible();
-  await page.locator("nav").getByText("Plans").click();
+  await page.locator("nav").getByText("Learning").click();
+  await page
+    .locator("main")
+    .getByRole("button", { name: "Plans", exact: true })
+    .click();
   await page.getByLabel("Goal or target role").fill("Release engineer");
   await page.getByLabel("Topics in prerequisite order").fill("Linux, Docker");
   await page.getByText("Generate plan").click();

@@ -20,17 +20,34 @@ export const handle = z
   .string()
   .toLowerCase()
   .regex(/^[a-z0-9_]{3,32}$/);
-export async function auth({ q, one, sid }: DB, a: string, b: any, flags: any) {
+export async function login({ q, one, agent }: DB, uid: number) {
+  const cookie = token();
+  await q(
+    "INSERT INTO sessions VALUES(?,?,'login',DATE_ADD(NOW(),INTERVAL 7 DAY))",
+    hash(cookie),
+    uid,
+  );
+  const known = await one(
+    "SELECT d.id FROM devices d JOIN sessions s ON s.token=d.credential WHERE s.uid=? AND d.label=? LIMIT 1",
+    uid,
+    agent,
+  );
+  await q(
+    "INSERT INTO devices(credential,label) VALUES(?,?)",
+    hash(cookie),
+    agent,
+  );
+  await q(
+    "INSERT INTO events(actor,action) VALUES(?,?)",
+    uid,
+    known ? "sign-in" : "new device",
+  );
+  return { cookie };
+}
+
+export async function auth(db: DB, a: string, b: any, flags: any) {
+  const { q, one, sid } = db;
   const password = z.string().min(12).max(128);
-  async function login(uid: number) {
-    const cookie = token();
-    await q(
-      "INSERT INTO sessions VALUES(?,?,'login',DATE_ADD(NOW(),INTERVAL 7 DAY))",
-      hash(cookie),
-      uid,
-    );
-    return { cookie };
-  }
   async function send(uid: number, email: string, purpose: string) {
     check(
       process.env.SMTP_URL && process.env.MAIL_FROM,
@@ -43,16 +60,14 @@ export async function auth({ q, one, sid }: DB, a: string, b: any, flags: any) {
       uid,
       purpose,
     );
-    await nodemailer
-      .createTransport(process.env.SMTP_URL)
-      .sendMail({
-        from: process.env.MAIL_FROM,
-        to: email,
-        subject: "SkillBoost " + purpose,
-        text:
-          "Enter this single-use code within 15 minutes in SkillBoost. Never share it.\n" +
-          code,
-      });
+    await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
+      from: process.env.MAIL_FROM,
+      to: email,
+      subject: "SkillBoost " + purpose,
+      text:
+        "Enter this single-use code within 15 minutes in SkillBoost. Never share it.\n" +
+        code,
+    });
   }
   if (a === "logout") {
     await q("DELETE FROM sessions WHERE token=?", sid);
@@ -78,7 +93,7 @@ export async function auth({ q, one, sid }: DB, a: string, b: any, flags: any) {
       await q("UPDATE users SET verified=1 WHERE id=?", row.uid);
       return { message: "Verified. Sign in now." };
     }
-    return login(row.uid);
+    return login(db, row.uid);
   }
   const email = z.email().max(254).toLowerCase().parse(b.email);
   const verify = process.env.REQUIRE_VERIFICATION !== "0";
@@ -103,7 +118,7 @@ export async function auth({ q, one, sid }: DB, a: string, b: any, flags: any) {
       p.bio,
       p.interests,
     );
-    if (!verify) return login(r.insertId);
+    if (!verify) return login(db, r.insertId);
     await send(r.insertId, email, "verify");
     return { challenge: true };
   }
@@ -121,10 +136,11 @@ export async function auth({ q, one, sid }: DB, a: string, b: any, flags: any) {
   );
   if (
     (verify && !u.verified) ||
+    (await one("SELECT mfa FROM preferences WHERE uid=?", u.id))?.mfa ||
     ["admin", "super", "moderator"].includes(u.role)
   ) {
     await send(u.id, email, u.verified ? "second" : "verify");
     return { challenge: true };
   }
-  return login(u.id);
+  return login(db, u.id);
 }

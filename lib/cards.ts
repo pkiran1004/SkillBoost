@@ -16,6 +16,8 @@ const cardSchema = z.object({
     "Interview",
     "Challenge",
     "Checklist",
+    "Story",
+    "Poll",
     "Video",
   ]),
   answer: z.string().max(3000).default(""),
@@ -42,6 +44,13 @@ export async function cards(
       filters.push(sql);
       params.push(v);
     };
+    if (b.folder)
+      filter(
+        "EXISTS(SELECT 1 FROM saved_items si WHERE si.uid=" +
+          id +
+          " AND si.card=c.id AND si.folder=?)",
+        z.string().max(64).parse(b.folder),
+      );
     if (b.id) filter("c.id=?", num.parse(b.id));
     else {
       const modes: Record<string, string> = {
@@ -57,10 +66,21 @@ export async function cards(
         Review: "m.due<=CURRENT_DATE",
         Interview:
           "c.status='live' AND c.kind='Interview' AND c.audience='public' AND u.private=0",
-        Creator: "c.status='live' AND c.owner=" + num.parse(b.owner || 1),
+        Creator:
+          "c.status='live' AND (c.owner=" +
+          num.parse(b.owner || 1) +
+          " OR (c.audience='public' AND EXISTS(SELECT 1 FROM users sharer WHERE sharer.id=" +
+          num.parse(b.owner || 1) +
+          " AND sharer.private=0 AND sharer.disabled=0 AND NOT EXISTS(SELECT 1 FROM links WHERE state='blocked' AND ((src=sharer.id AND dst=" +
+          id +
+          ") OR (dst=sharer.id AND src=" +
+          id +
+          "))) AND (EXISTS(SELECT 1 FROM reposts rp WHERE rp.card=c.id AND rp.uid=sharer.id) OR EXISTS(SELECT 1 FROM collaborators co WHERE co.card=c.id AND co.uid=sharer.id AND accepted=1)))))",
       };
       check(Object.hasOwn(modes, b.mode));
       filters.push(modes[b.mode]);
+      if (!["Library", "Notes"].includes(b.mode))
+        filters.push("(c.kind!='Story' OR c.created>NOW()-INTERVAL 1 DAY)");
       if (b.mode === "Interview") check(f.practice);
     }
     if (b.kind) filter("c.kind=?", z.string().max(40).parse(b.kind));
@@ -73,7 +93,13 @@ export async function cards(
         "%" + z.string().max(80).parse(b.search) + "%",
       );
     const rows = await q(
-      "SELECT c.id,c.owner,c.domain,c.tech,c.topic,c.kind,c.difficulty,c.title,c.body,c.audience,c.status,c.rev,c.alt,c.created,(c.media IS NOT NULL) hasMedia,IF(c.audience='public' AND c.status='live' AND u.private=0,c.externalUrl,NULL) externalUrl,IF(c.owner=" +
+      "SELECT (SELECT COUNT(*) FROM slides WHERE card=c.id) slideCount,(SELECT folder FROM saved_items WHERE uid=" +
+        id +
+        " AND card=c.id) folder,(SELECT p.badge FROM preferences p WHERE p.uid=c.owner) badge,(SELECT x.handle FROM collaborators co JOIN users x ON co.uid=x.id WHERE co.card=c.id AND co.accepted=1 AND x.private=0 AND x.disabled=0 AND c.audience='public' AND NOT EXISTS(SELECT 1 FROM links WHERE state='blocked' AND ((src=x.id AND dst=" +
+        id +
+        ") OR (dst=x.id AND src=" +
+        id +
+        ")))) coauthor,c.id,c.owner,c.domain,c.tech,c.topic,c.kind,c.difficulty,c.title,c.body,c.audience,c.status,c.rev,c.alt,c.created,(c.media IS NOT NULL) hasMedia,IF(c.audience='public' AND c.status='live' AND u.private=0,c.externalUrl,NULL) externalUrl,IF(c.owner=" +
         id +
         ",c.answer,'') answer,u.name,u.handle,m.liked,m.saved,m.learned,m.due,(SELECT count(*) FROM marks WHERE card=c.id AND liked=1) likes " +
         join +
@@ -83,15 +109,47 @@ export async function cards(
       ...params,
     );
     const next = rows.length === 16 ? rows[15].id : 0;
-    if (b.mode === "For you" && me)
+    if (b.mode === "For you" && me) {
+      const weak = await q(
+        "SELECT subject FROM activity_log WHERE uid=? AND created>NOW()-INTERVAL 30 DAY GROUP BY subject HAVING AVG(points)<60 LIMIT 20",
+        id,
+      );
+      const goals = await q(
+        "SELECT spec FROM plans WHERE owner=? AND deadline>=CURRENT_DATE LIMIT 10",
+        id,
+      );
+      for (const r of rows) {
+        const reasons = [];
+        if (r.tech && weak.some((x: any) => x.subject === r.tech))
+          reasons.push("Needs practice");
+        if (
+          r.tech &&
+          goals.some((x: any) =>
+            JSON.stringify(x.spec).toLowerCase().includes(r.tech.toLowerCase()),
+          )
+        )
+          reasons.push("Current plan");
+        if (r.domain === me.domain) reasons.push("Your field");
+        if (r.tech && me.interests.toLowerCase().includes(r.tech.toLowerCase()))
+          reasons.push("Your interests");
+        r.reason = reasons.join(" · ");
+        r.priority =
+          reasons.length +
+          Number(reasons.includes("Needs practice")) -
+          Number(r.learned || 0);
+      }
+      rows.sort((x: any, y: any) => y.priority - x.priority);
+    }
+    if (b.mode === "For you" && !b.id)
       rows.sort(
-        (x: any, y: any) =>
-          Number(y.domain === me.domain) - Number(x.domain === me.domain),
+        (a: any, b: any) =>
+          Number(b.kind === "Story") - Number(a.kind === "Story"),
       );
     return { cards: rows, next };
   }
   if (a === "write") {
-    const p = cardSchema.parse(b);
+    const p: Omit<z.infer<typeof cardSchema>, "status"> & { status: string } =
+      cardSchema.parse(b);
     check(
       await one("SELECT id FROM domains WHERE active=1 AND id=?", p.domain),
     );
@@ -101,6 +159,23 @@ export async function cards(
       !me.private || p.audience !== "public",
       "Private accounts cannot publish publicly",
     );
+    if (p.kind === "Poll") {
+      const options = p.body.split("\n").map((x) => x.trim());
+      check(
+        options.length >= 2 &&
+          options.length <= 6 &&
+          new Set(options).size === options.length &&
+          options.every((x) => x.length > 0 && x.length <= 140),
+        "Use 2–6 unique choices, one per line.",
+      );
+    }
+    if (
+      f.approval &&
+      p.audience === "public" &&
+      p.status === "live" &&
+      !["admin", "super", "moderator"].includes(me.role)
+    )
+      p.status = "pending";
     if (p.kind === "Video")
       check(
         f.video && /^[a-zA-Z0-9_-]{11}$/.test(p.body),
@@ -124,6 +199,13 @@ export async function cards(
         "Refresh before editing",
         409,
       );
+    if (old?.kind === "Poll" && (old.body !== p.body || p.kind !== "Poll"))
+      await q("DELETE FROM poll_votes WHERE card=?", old.id);
+    if (
+      old &&
+      (p.body !== old.body || p.title !== old.title || p.audience !== "public")
+    )
+      await q("DELETE FROM collaborators WHERE card=?", old.id);
     let media = old?.media || null,
       url =
         p.audience === "public" && p.status === "live"
@@ -194,6 +276,8 @@ export async function cards(
         old.title,
         old.body,
       );
+    if (old?.kind === "Story" || (p.kind === "Story" && old))
+      check(old.kind === p.kind, "Stories cannot change format");
     if (old)
       await q(
         "UPDATE cards SET " + fields + ",rev=rev+1 WHERE id=?",
@@ -225,6 +309,11 @@ export async function cards(
   }
   if (a === "delete") {
     check(card.owner === id);
+    for (const x of await q(
+      "SELECT storageKey FROM slides WHERE card=?",
+      card.id,
+    ))
+      cleanup.push(x.storageKey);
     await q("DELETE FROM cards WHERE id=?", card.id);
     if (card.media) cleanup.push(card.media);
     return {};
@@ -258,6 +347,21 @@ export async function cards(
   }
   await q("INSERT IGNORE INTO marks(uid,card) VALUES(?,?)", id, card.id);
   if (["saved", "liked", "learned"].includes(a)) {
+    if (
+      a === "learned" &&
+      !(
+        await one(
+          "SELECT learned FROM marks WHERE uid=? AND card=?",
+          id,
+          card.id,
+        )
+      ).learned
+    )
+      await q(
+        "UPDATE marks SET due=COALESCE(due,CURRENT_DATE+INTERVAL 1 DAY) WHERE uid=? AND card=?",
+        id,
+        card.id,
+      );
     await q(
       "UPDATE marks SET " + a + "=1-" + a + " WHERE uid=? AND card=?",
       id,
@@ -298,6 +402,12 @@ export async function cards(
         id,
         card.id,
       );
+    await q(
+      "INSERT INTO activity_log(uid,subject,kind,points) VALUES(?,?,'interview',?)",
+      id,
+      card.tech || "General",
+      score,
+    );
     result = { model: card.answer, missing, score };
     b.success = score >= 60;
   } else check(a === "review");

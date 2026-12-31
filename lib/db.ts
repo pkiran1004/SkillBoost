@@ -53,6 +53,7 @@ export function context(c: PoolConnection, req: NextRequest) {
     q,
     one,
     sid,
+    agent: (req.headers.get("user-agent") || "Unknown device").slice(0, 200),
     session: () =>
       one(
         "SELECT u.id,u.handle,u.name,u.role,u.private,u.category,u.domain,u.bio,u.interests,u.verified FROM users u JOIN sessions s ON s.uid=u.id WHERE s.token=? AND s.purpose='login' AND s.expires>NOW() AND u.disabled=0 FOR UPDATE",
@@ -63,7 +64,7 @@ export function context(c: PoolConnection, req: NextRequest) {
 export type DB = ReturnType<typeof context>;
 export function visible(id: number) {
   // id is always a numeric database session id. Aliases c and u are mandatory.
-  return `u.disabled=0 AND (c.owner=${id} OR (c.status='live' AND
+  return `u.disabled=0 AND (c.owner=${id} OR (c.status='live' AND (c.kind!='Story' OR c.created>NOW()-INTERVAL 1 DAY) AND
 (c.kind!='Video' OR EXISTS(SELECT 1 FROM flags WHERE name='video' AND enabled=1))
 AND NOT EXISTS(SELECT 1 FROM links WHERE state='blocked' AND ((src=${id} AND dst=u.id) OR (src=u.id AND dst=${id})))
 AND ((c.audience='public' AND u.private=0) OR (c.audience='followers' AND EXISTS(SELECT 1 FROM links WHERE src=${id} AND dst=u.id AND state='accepted')))))`;

@@ -25,3 +25,13 @@ For rollback, stop new writes, snapshot current state, redeploy the last verifie
 ### Study files
 
 Set MEDIA_DIR outside public_html. Preserve its materials subdirectory on redeploy and include it in encrypted backups. Confirm the Node runtime permits child processes, scripts/check-pdf.cjs is present, the PDF.js worker loads from /vendor/pdf.worker.min.mjs and the HTTP upload limit accommodates 5 MiB plus multipart headers. Run npm run db before switching versions. Check a two-page text PDF and revoke a follower's download in staging. The existing clean job retries up to 100 queued material deletions. Disable materials in Admin if protected storage or validation is unavailable.
+
+## Scheduled encrypted backups
+
+Configure independent keys and directories as described in SETUP.md. Test npm run backup interactively from the app directory. Schedule a quiet period with writes paused for a consistent database and media snapshot. If the host supports cron, adapt this daily 02:00 example to the host timezone and absolute paths. The private shell file should export the app variables and add Node to PATH.
+
+~~~sh
+0 2 * * * cd /ABSOLUTE/APP && . /PRIVATE/skillboost-env.sh && /ABSOLUTE/npm run backup
+~~~
+
+Monitor exit codes, keep a separate offsite copy and set retention based on available space. The command does not prune archives. Replace BACKUP_ID with the printed identifier in npm run verify-backup -- BACKUP_ID. To rehearse recovery, point DATABASE_URL at a new empty database and MEDIA_DIR at an empty private directory in an isolated environment. Run npm run restore -- BACKUP_ID before migrations. Restore the original messaging key separately. Check account access and sample media before switching traffic. Keep the original database and files for rollback.

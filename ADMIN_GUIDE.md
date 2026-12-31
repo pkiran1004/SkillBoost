@@ -12,3 +12,7 @@ If email is unavailable restore SMTP configuration from the server. No web route
 ## Study files
 
 The materials switch controls listing, upload, conversion and downloads. Manage categories in Categories. Deactivation prevents new categorization and does not delete historical files. Document limits and validation requirements are listed in SECURITY.md. No administrator override grants access to private study files.
+
+## Operating 0.3
+
+Use the operations view to check activity, storage, moderation and backup times. Review reported content, configure publishing approval and manage technology suggestions and creator badges. Check the public view with a learner account after changing announcements or platform settings. Keep messaging disabled until SB_DATA_KEY is installed. Configure and test scanning and recovery independently. An archive timestamp alone cannot confirm recoverability.

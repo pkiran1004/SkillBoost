@@ -15,3 +15,11 @@ Before public release complete abuse monitoring, test account recovery against a
 The HTML proxy issues a per-response script nonce. The document route uses attachment disposition, a sandboxed response policy, nosniff and private no-store caching. A download ticket is bound to the authenticated session, material UUID, revision and a five-minute expiry. The server rechecks the audience and blocks on every request. Do not log query strings or cookies. A shared material page is only a pointer and confers no permissions.
 
 Only authenticated accounts can upload. The limits are 5 MiB per file, 30 attempts per hour per account, 100 MiB per user and 2 GiB across tracked documents. A separate Node process checks PDF structure with a time and heap limit and rejects encrypted files and common active content. Text must decode as UTF-8. These checks cannot detect every malicious file. Enable malware scanning or quarantine before opening uploads to untrusted communities. Download files only from sources you trust. Enforce HTTPS and origin-aware request limits at the hosting edge. Previously downloaded files, independent cards and backups survive changes to a source document.
+
+## Optional protections
+
+Set CLAMSCAN_PATH to a trusted scanner with current definitions to reject uploads when scanning fails. Test this on staging. Watermarks discourage redistribution. Anyone able to read a file can still capture content.
+
+Messaging uses server-side AES-GCM. The server can decrypt messages. Database backups require a separate key. Restrict access to host secrets, database, logs, media and copies. Preserve keys separately during recovery. Other content can remain readable to database operators.
+
+Email codes depend on mailbox security. New browser alerts rely on client headers and can miss a device. Review active sessions and revoke unfamiliar ones. Configure HTTPS, verified mail and the exact Google redirect URI before testing linked sign-in.

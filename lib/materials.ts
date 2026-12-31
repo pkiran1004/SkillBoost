@@ -101,8 +101,8 @@ export async function validateMeta(db: DB, me: any, input: unknown) {
   return m;
 }
 const fields =
-  "m.uuid,m.id,m.owner,m.title,m.domain,m.subject,m.extension,m.bytes,m.audience,m.rev,m.created,u.handle,d.name AS category";
-const source = ` FROM materials m JOIN users u ON u.id=m.owner JOIN domains d ON d.id=m.domain
+  "COALESCE(fp.downloadable,1) downloadable,COALESCE(fp.watermark,0) watermark,m.uuid,m.id,m.owner,m.title,m.domain,m.subject,m.extension,m.bytes,m.audience,m.rev,m.created,u.handle,d.name AS category";
+const source = ` FROM materials m JOIN users u ON u.id=m.owner JOIN domains d ON d.id=m.domain LEFT JOIN file_policy fp ON fp.material=m.id
 WHERE u.disabled=0 AND (m.owner=? OR ((m.audience='public' AND u.private=0 OR m.audience='followers' AND EXISTS(SELECT 1 FROM links WHERE src=? AND dst=m.owner AND state='accepted'))
 AND NOT EXISTS(SELECT 1 FROM links WHERE state='blocked' AND ((src=? AND dst=m.owner) OR (dst=? AND src=m.owner)))))`;
 export async function authorized(db: DB, id: number, uuid: string) {
@@ -148,7 +148,24 @@ export async function materials(
     "Study materials are disabled.",
   );
   if (a === "materials") {
-    let query = "SELECT " + fields + source;
+    let query =
+      "SELECT (SELECT starred FROM file_history fh WHERE fh.uid=" +
+      id +
+      " AND fh.material=m.id) starred,(SELECT opened FROM file_history fh WHERE fh.uid=" +
+      id +
+      " AND fh.material=m.id) opened," +
+      fields +
+      source;
+    if (b.tab === "stars")
+      query +=
+        " AND EXISTS(SELECT 1 FROM file_history WHERE uid=" +
+        id +
+        " AND material=m.id AND starred=1)";
+    if (b.tab === "history")
+      query +=
+        " AND EXISTS(SELECT 1 FROM file_history WHERE uid=" +
+        id +
+        " AND material=m.id AND opened IS NOT NULL)";
     const args: any[] = [id, id, id, id];
     if (b.uuid) {
       query += " AND m.uuid=?";
@@ -185,7 +202,19 @@ export async function materials(
     };
   }
   const row = await authorized(db, id, b.uuid);
+  if (a === "bookmarkFile") {
+    await q(
+      "INSERT INTO file_history(uid,material,starred) VALUES(?,?,1) ON DUPLICATE KEY UPDATE starred=1-starred",
+      id,
+      row.id,
+    );
+    return {};
+  }
   if (a === "download") {
+    check(
+      row.owner === id || row.downloadable,
+      "The owner disabled downloads.",
+    );
     const expires = Date.now() + 300000;
     return {
       url:
@@ -205,6 +234,12 @@ export async function materials(
     removed.push(row.storageKey);
   } else if (a === "editMaterial") {
     const m = await validateMeta(db, me, b);
+    await q(
+      "REPLACE INTO file_policy VALUES(?,?,?)",
+      row.id,
+      b.downloadable === undefined ? row.downloadable : !!b.downloadable,
+      !!b.watermark,
+    );
     await q(
       "UPDATE materials SET domain=?,title=?,subject=?,audience=?,rev=rev+1 WHERE uuid=? AND owner=?",
       m.domain,

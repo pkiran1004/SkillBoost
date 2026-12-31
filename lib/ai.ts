@@ -66,7 +66,13 @@ export async function summarize(
         messages: [
           {
             role: "system",
-            content: "Summarize the lesson in three clear sentences.",
+            content: b.level
+              ? "Explain this lesson at " +
+                z
+                  .enum(["Beginner", "Intermediate", "Experienced"])
+                  .parse(b.level) +
+                " level. Include an example and one practice question."
+              : "Summarize the lesson in three clear sentences.",
           },
           { role: "user", content: text },
         ],

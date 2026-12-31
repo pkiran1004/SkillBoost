@@ -38,6 +38,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: |
+          export SB_DATA_KEY="$(openssl rand -hex 32)"
           npm start &
           curl --fail --retry 10 --retry-connrefused --retry-delay 2 http://localhost:3000/api/health
           npm run e2e

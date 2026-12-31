@@ -1,4 +1,5 @@
 "use client";
+import { Writing } from "./extras";
 import { useState } from "react";
 import { Field, Row, categories, notice, Card, saveFile } from "./shared";
 import { schedule, progress, spec } from "../lib/planner";
@@ -61,6 +62,26 @@ export function Account({ ctx }: { ctx: Row }) {
           }[action as string]
         }
       </h2>
+      {ctx.google && action === "login" && (
+        <button
+          type="button"
+          className="soft"
+          onClick={() =>
+            location.assign(new URL("/api/google", location.origin))
+          }
+        >
+          Sign in with linked Google account
+        </button>
+      )}
+      {me && (
+        <button
+          type="button"
+          className="soft"
+          onClick={() => ctx.go("/privacy")}
+        >
+          Portfolio, privacy and devices
+        </button>
+      )}
       {action === "code"
         ? field("Email code", "code")
         : !me && field("Email", "email", { type: "email" })}
@@ -172,7 +193,7 @@ export function Account({ ctx }: { ctx: Row }) {
     </form>
   );
 }
-async function compress(file: File) {
+export async function compress(file: File) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8000000)
     throw Error("Choose a JPEG, PNG or WebP under 8 MB");
   const img = await createImageBitmap(file),
@@ -254,7 +275,17 @@ export function Editor({ ctx }: { ctx: Row }) {
           {field("Category", "domain", {
             options: domains.filter((x: Row) => x.active),
           })}
-          {field("Technology or subject", "tech", { placeholder: "Docker" })}
+          {field("Technology or subject", "tech", {
+            placeholder: "Docker",
+            list: "tech-names",
+          })}
+          <datalist id="tech-names">
+            {ctx.technologies
+              ?.filter((t: Row) => t.active && t.domain === Number(d.domain))
+              .map((t: Row) => (
+                <option key={t.id}>{t.name}</option>
+              ))}
+          </datalist>
           {field("Topic", "topic")}
           {field("Difficulty", "difficulty", {
             options: ["Beginner", "Intermediate", "Advanced"],
@@ -264,6 +295,8 @@ export function Editor({ ctx }: { ctx: Row }) {
               "Lesson",
               "Command",
               "Checklist",
+              "Story",
+              "Poll",
               "Interview",
               "Challenge",
               ...(flags.video ? ["Video"] : []),
@@ -278,12 +311,22 @@ export function Editor({ ctx }: { ctx: Row }) {
               ],
             })}
         </div>
+        <Writing d={d} set={set} />
+        {d.kind === "Poll" && (
+          <small>
+            Ask the question in Title. Add 2–6 options, one per line.
+          </small>
+        )}
+        {d.kind === "Story" && (
+          <small>Visible in the feed for 24 hours from creation.</small>
+        )}
         {field(
           d.kind === "Video"
             ? "YouTube video ID"
             : "Content · Markdown supported",
           "body",
           {
+            id: "writing",
             area: true,
             required: true,
             placeholder: "Explain a concept or add a fenced code block…",

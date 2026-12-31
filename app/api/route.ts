@@ -1,3 +1,6 @@
+import { learning } from "../../lib/learning";
+import { community } from "../../lib/community";
+import { settings } from "../../lib/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { pool, context, hash, Failure, check } from "../../lib/db";
@@ -35,6 +38,24 @@ export async function POST(req: NextRequest) {
       "logout",
       "code",
     ].includes(a);
+    if (
+      ["register", "login", "reset", "code"].includes(a) &&
+      process.env.TRUSTED_CLIENT_IP_HEADER
+    ) {
+      const address = req.headers.get(process.env.TRUSTED_CLIENT_IP_HEADER);
+      check(address, "Missing trusted proxy header");
+      const bucket = "auth-" + hash(address + Math.floor(Date.now() / 600000));
+      await q(
+        "INSERT INTO limits_store VALUES(?,1,NOW()+INTERVAL 10 MINUTE) ON DUPLICATE KEY UPDATE hits=hits+1",
+        bucket,
+      );
+      check(
+        (await one("SELECT hits FROM limits_store WHERE bucket=?", bucket))
+          .hits <= 60,
+        "Too many attempts",
+        429,
+      );
+    }
     if (authAction || a === "follow") {
       const bucket = hash(
         a +
@@ -62,15 +83,106 @@ export async function POST(req: NextRequest) {
     );
     if (!authAction && !["init", "feed", "people", "creator"].includes(a))
       check(id, "Sign in first", 401);
+    if (flags.maintenance && !["init", "login", "code", "logout"].includes(a))
+      check(
+        ["super", "admin"].includes(me?.role),
+        "Maintenance in progress. Please try later.",
+        503,
+      );
+    if (
+      id &&
+      [
+        "write",
+        "comment",
+        "vote",
+        "message",
+        "quizBuild",
+        "report",
+        "draft",
+        "duel",
+        "slide",
+        "challengeAnswer",
+        "attempt",
+        "importCards",
+      ].includes(a)
+    ) {
+      const bucket = "rate-" + id + "-" + Math.floor(Date.now() / 60000);
+      await q(
+        "INSERT INTO limits_store VALUES(?,1,NOW()+INTERVAL 2 MINUTE) ON DUPLICATE KEY UPDATE hits=hits+1",
+        bucket,
+      );
+      check(
+        (await one("SELECT hits FROM limits_store WHERE bucket=?", bucket))
+          .hits <= 60,
+        "Please slow down.",
+        429,
+      );
+    }
     let data: any;
     if (a === "init")
       data = {
         me: me || null,
+        site: await one("SELECT * FROM platform WHERE id=1"),
+        google: !!(
+          process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+        ),
+        technologies: await q("SELECT * FROM technologies ORDER BY name"),
+        folders: id
+          ? await q(
+              "SELECT DISTINCT folder FROM saved_items WHERE uid=? ORDER BY folder",
+              id,
+            )
+          : [],
         flags,
         domains: await q("SELECT * FROM domains ORDER BY name"),
       };
     else if (
       [
+        "dashboard",
+        "quizBuild",
+        "quizAnswer",
+        "challengeAnswer",
+        "draft",
+        "organize",
+      ].includes(a)
+    )
+      data = await learning(db, a, b, me, flags);
+    else if (
+      [
+        "notifications",
+        "discover",
+        "thread",
+        "message",
+        "duel",
+        "poll",
+        "vote",
+        "repost",
+        "coauthor",
+        "respond",
+      ].includes(a)
+    )
+      data = await community(db, a, b, me, flags);
+    else if (
+      [
+        "preferences",
+        "settings",
+        "revoke",
+        "photo",
+        "slide",
+        "mfa",
+        "disconnect",
+        "ops",
+        "resolve",
+        "platform",
+        "verifyBadge",
+        "tech",
+        "toggleTech",
+      ].includes(a)
+    )
+      data = await settings(db, a, b, me, flags, cleanup);
+    else if (
+      [
+        "bookmarkFile",
         "materials",
         "editMaterial",
         "download",
@@ -144,6 +256,9 @@ export async function POST(req: NextRequest) {
     else if (a === "export")
       data = {
         me,
+        activity: await q("SELECT * FROM activity_log WHERE uid=?", id),
+        quizzes: await q("SELECT * FROM private_quiz WHERE uid=?", id),
+        portfolio: await one("SELECT about FROM preferences WHERE uid=?", id),
         materials: await q(
           "SELECT uuid,title,subject,domain,audience,bytes FROM materials WHERE owner=?",
           id,
@@ -171,6 +286,16 @@ export async function POST(req: NextRequest) {
         );
         removed.push(item.storageKey);
       }
+      const pics = await one(
+        "SELECT avatar,cover FROM preferences WHERE uid=?",
+        id,
+      );
+      cleanup.push(...[pics?.avatar, pics?.cover].filter(Boolean));
+      for (const row of await q(
+        "SELECT storageKey FROM slides JOIN cards c ON c.id=slides.card WHERE c.owner=?",
+        id,
+      ))
+        cleanup.push(row.storageKey);
       await q("DELETE FROM users WHERE id=?", id);
       data = { cookie: "" };
     } else check(false);

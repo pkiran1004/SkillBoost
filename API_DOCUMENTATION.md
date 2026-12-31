@@ -37,3 +37,16 @@ All file operations require an active signed-in session. POST /api/materials acc
 | removeMaterial | Owner only. uuid and rev. Removes access immediately and queues disk cleanup. |
 
 Share the /materials/UUID page only. Invalid, expired or unauthorized download URLs return 404. File storage identifiers are excluded from responses.
+
+## Additional POST actions in 0.3
+
+Use the same authenticated JSON envelope as existing actions. See app/api/route.ts for dispatch and the corresponding lib modules for payload validation.
+
+| Module | Actions |
+| --- | --- |
+| learning | dashboard, quizBuild, quizAnswer, challengeAnswer, draft, organize |
+| community | notifications, discover, thread, message, duel, poll, vote, repost, coauthor, respond |
+| settings | preferences, settings, revoke, photo, slide, mfa, disconnect, ops, resolve, platform, verifyBadge, tech, toggleTech |
+| materials | bookmarkFile, editMaterial, download |
+
+GET /api/google starts linked sign-in and handles callbacks when configured. Avoid recording callback parameters in access logs.

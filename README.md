@@ -8,6 +8,14 @@ A social learning workspace for turning notes into lessons, practising interview
 
 ![Desktop feed with a Docker lesson](docs/home.png)
 
+## New in 0.3
+
+Start a ten-minute session in **Learning**, review missed questions and compare your skills with a job description. Turn the gaps into a dated study plan, then rehearse a mock interview. Explore study partners, polls and shared lessons from your feed.
+
+<img src="docs/learning.png" width="300" alt="Daily study timer and weekly challenge on mobile">
+
+See [upgrade instructions](SETUP.md#upgrade-to-03) before migrating. Messaging, external providers, file scanning and automated backups need operator configuration.
+
 ## Study materials
 
 Select **Materials → Upload**, choose a category and add a PDF, TXT or Markdown file. Review page excerpts and save selected cards privately. Shared files use access-checked downloads. See the [walkthrough](USER_GUIDE.md#study-materials).

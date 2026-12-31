@@ -11,6 +11,8 @@ import {
   Pencil,
   ChevronLeft,
 } from "lucide-react";
+import { Preview } from "./preview";
+import { DocumentTools } from "./study";
 import { api, Row, notice } from "./shared";
 import { extract, type Draft } from "../lib/extract";
 const audiences: Record<string, string> = {
@@ -22,14 +24,23 @@ const size = (n: number) =>
   n < 1048576 ? Math.ceil(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
 export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
   const { me, go, domains } = ctx;
+  const [tab, switchTab] = useState("");
+  const direct = ["upload", "convert"].includes(uuid || "");
+  const target = direct ? undefined : uuid;
   const [items, list] = useState<Row[]>([]),
     [search, find] = useState(""),
     [domain, filter] = useState(""),
     [mine, own] = useState(false),
     [used, usage] = useState(0),
     [next, cursor] = useState(0);
-  const [mode, view] = useState("browse"),
-    [d, set] = useState<Row>({}),
+  const [mode, view] = useState(direct ? "upload" : "browse"),
+    [d, set] = useState<Row>({
+      title: "",
+      domain: "",
+      subject: "",
+      audience: "me",
+      convert: uuid === "convert",
+    }),
     [file, pick] = useState<File>(),
     [error, fail] = useState(""),
     [busy, status] = useState("");
@@ -71,7 +82,8 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
     const timer = setTimeout(async () => {
       try {
         const r = await api("materials", {
-          uuid,
+          uuid: target,
+          tab,
           domain: Number(domain),
           search,
           mine,
@@ -95,7 +107,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
       clearTimeout(timer);
       stopped = true;
     };
-  }, [uuid, domain, search, mine, mode, domains]);
+  }, [target, tab, domain, search, mine, mode, domains]);
   function choose(f?: File) {
     fail("");
     pick(undefined);
@@ -121,6 +133,8 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
         if (!file) throw Error("Select a file first.");
         const form = new FormData();
         form.append("file", file);
+        form.append("downloadable", String(d.downloadable !== false));
+        form.append("watermark", String(!!d.watermark));
         for (const k of ["title", "subject", "domain", "audience"])
           form.append(k, d[k] || "");
         const response = await fetch("/api/materials", {
@@ -132,6 +146,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
         find("");
         filter("");
         own(true);
+        switchTab("");
         if (d.convert) {
           show("convert", {
             ...d,
@@ -142,7 +157,8 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
           return;
         }
       }
-      show("browse");
+      if (direct) go("/materials");
+      else show("browse");
       notice("Material saved");
     });
   }
@@ -156,7 +172,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
           disabled={!!busy}
           onClick={() => {
             if (cards.length && !confirm("Discard unsaved card edits?")) return;
-            if (mode === "browse") go("/materials");
+            if (direct || mode === "browse") go("/materials");
             else show("browse");
           }}
         >
@@ -174,6 +190,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
           {busy}
         </p>
       )}
+      {mode === "preview" && <Preview file={d} />}
       {mode === "browse" && (
         <>
           {!uuid && (
@@ -200,15 +217,30 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
                   </button>
                 </div>
                 <div className="tabs">
-                  {["All materials", "My uploads"].map((x, i) => (
-                    <button
-                      key={x}
-                      className={mine === !!i ? "chosen" : ""}
-                      onClick={() => own(!!i)}
-                    >
-                      {x}
-                    </button>
-                  ))}
+                  {["All materials", "My uploads", "Bookmarks", "History"].map(
+                    (x, i) => (
+                      <button
+                        key={x}
+                        className={
+                          (
+                            i < 2
+                              ? !tab && mine === !!i
+                              : tab === (i === 2 ? "stars" : "history")
+                          )
+                            ? "chosen"
+                            : ""
+                        }
+                        onClick={() => {
+                          own(i === 1);
+                          switchTab(
+                            i === 2 ? "stars" : i === 3 ? "history" : "",
+                          );
+                        }}
+                      >
+                        {x}
+                      </button>
+                    ),
+                  )}
                 </div>
                 <div className="grid2">
                   <input
@@ -273,26 +305,55 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
                 </div>
                 <div className="actions">
                   <button
-                    className="primary"
-                    disabled={!!busy}
                     onClick={() =>
-                      run("Downloading…", async () => {
-                        const a = document.createElement("a");
-                        a.href = URL.createObjectURL(
-                          await (await download(r)).blob(),
+                      run("Updating…", async () => {
+                        await api("bookmarkFile", { uuid: r.uuid });
+                        list(
+                          items
+                            .map((i) =>
+                              i.id === r.id ? { ...i, starred: !i.starred } : i,
+                            )
+                            .filter((i) => tab !== "stars" || i.starred),
                         );
-                        a.download =
-                          r.title.replace(/[^\p{L}\p{N} _-]/gu, "_") +
-                          "." +
-                          r.extension;
-                        a.click();
-                        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
                       })
                     }
                   >
-                    <Download />
-                    Download
+                    {r.starred ? "Unbookmark" : "Bookmark"}
                   </button>
+                  {r.owner === me.id || r.downloadable ? (
+                    <>
+                      <button onClick={() => show("preview", r)}>
+                        Preview
+                      </button>
+                      <button
+                        className="primary"
+                        disabled={!!busy}
+                        onClick={() =>
+                          run("Downloading…", async () => {
+                            const a = document.createElement("a");
+                            a.href = URL.createObjectURL(
+                              await (await download(r)).blob(),
+                            );
+                            a.download =
+                              r.title.replace(/[^\p{L}\p{N} _-]/gu, "_") +
+                              "." +
+                              r.extension;
+                            a.click();
+                            setTimeout(
+                              () => URL.revokeObjectURL(a.href),
+                              60000,
+                            );
+                          })
+                        }
+                      >
+                        <Download />
+                        Download
+                      </button>
+                    </>
+                  ) : (
+                    <small>Downloads disabled by author</small>
+                  )}
+                  {r.opened && <small>Last opened {r.opened}</small>}
                   {r.owner === me.id && (
                     <button className="soft" onClick={() => show("convert", r)}>
                       <Layers />
@@ -352,6 +413,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
                     mine,
                     domain: Number(domain),
                     before: next,
+                    tab,
                   });
                   if (current !== seq.current) return;
                   list([...items, ...r.items]);
@@ -444,6 +506,22 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
                 ))}
             </select>
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={d.downloadable === undefined || !!d.downloadable}
+              onChange={(e) => set({ ...d, downloadable: e.target.checked })}
+            />{" "}
+            Allow eligible members to preview and download
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!d.watermark}
+              onChange={(e) => set({ ...d, watermark: e.target.checked })}
+            />{" "}
+            Add the reader’s username to shared PDF copies
+          </label>
           <small>
             <Lock />
             {d.audience === "me"
@@ -534,6 +612,11 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
               <strong>
                 {selected.length} of {cards.length} selected
               </strong>
+              <DocumentTools
+                cards={cards}
+                tech={d.subject || d.title.slice(0, 80)}
+                ctx={ctx}
+              />
               {skip.length > 0 && (
                 <p>Skipped pages without text — {skip.join(", ")}</p>
               )}

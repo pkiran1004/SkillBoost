@@ -2,6 +2,10 @@
 import { useEffect, useState, useRef, useEffectEvent } from "react";
 import {
   House,
+  Bell,
+  GraduationCap,
+  Briefcase,
+  LockKeyhole,
   Files,
   Compass,
   NotebookPen,
@@ -31,19 +35,27 @@ import { Materials } from "./materials";
 import { Groups } from "./groups";
 import { Account, Editor, Plans } from "./forms";
 import { progress } from "../lib/planner";
+import { Learning, Career } from "./study";
+import { Discover, Notifications, Privacy, Operations } from "./community";
+import { Create, Presentation, QuizMaker, InterviewSetup } from "./extras";
 const links = [
   ["", "Home", House],
   ["explore", "Explore", Compass],
+  ["discover", "Search", Search],
+  ["learning", "My learning", GraduationCap],
   ["people", "People", Users],
   ["notes", "Notes", NotebookPen],
   ["materials", "Materials", Files],
   ["plans", "Study plans", Route],
+  ["career", "Career planner", Briefcase],
   ["interview", "Interview", Mic],
   ["review", "Review", Clock3],
   ["saved", "Saved", Bookmark],
   ["library", "My posts", Library],
   ["groups", "Groups", Users],
   ["inbox", "Connections", UserRound],
+  ["notifications", "Notifications", Bell],
+  ["privacy", "Privacy", LockKeyhole],
   ["settings", "Settings", Settings],
   ["admin", "Admin", Shield],
 ] as const;
@@ -59,6 +71,8 @@ const modes: Record<string, string> = {
   interview: "Interview",
 };
 export default function Workspace() {
+  const [folder, sort] = useState(""),
+    [focusMode, present] = useState(false);
   const [kind, format] = useState(""),
     [difficulty, level] = useState("");
   const [data, put] = useState<Row>({}),
@@ -80,6 +94,8 @@ export default function Workspace() {
     if (push) history.pushState(null, "", url);
     pathSet(url.slice(1));
     format("");
+    sort("");
+    present(false);
     level("");
     menu(false);
     find("");
@@ -126,6 +142,10 @@ export default function Workspace() {
           }),
         );
       }
+      if (base.flags.maintenance && !["super", "admin"].includes(user?.role)) {
+        if (ticket === seq.current) put(base);
+        return;
+      }
       if (page === "u")
         extra.creator = (await api("creator", { handle: slug })).creator;
       if (user) get("plans");
@@ -134,11 +154,12 @@ export default function Workspace() {
         if (slug) get("workspace", { gid: Number(slug) });
       }
       if (page === "people") get("people", { search });
-      if (page === "inbox" && user) get("inbox");
+      if (["notifications", "inbox"].includes(page) && user) get("inbox");
       if (page === "admin" && user) get("admin");
       if (mode && !extra.creator?.locked)
         get("feed", {
           mode,
+          folder,
           search,
           domain,
           kind,
@@ -174,7 +195,7 @@ export default function Workspace() {
   const reload = useEffectEvent(() => load());
   useEffect(() => {
     reload();
-  }, [path, tab, domain, search, refresh, kind, difficulty]);
+  }, [path, tab, domain, search, refresh, kind, difficulty, folder]);
   async function act(a: string, b: Row = {}) {
     if (!me && !["login", "register", "reset", "code"].includes(a)) {
       go("/settings");
@@ -207,6 +228,10 @@ export default function Workspace() {
             : "/",
         );
       } else if (a === "write") {
+        await api("draft", {
+          slot: b.id ? "card-" + b.id : b.status === "note" ? "note" : "new",
+          clear: true,
+        }).catch(() => {});
         start({});
         go(b.status === "note" ? "/notes" : "/library");
         say(r.localOnly ? "Image stored locally" : "Saved");
@@ -236,9 +261,15 @@ export default function Workspace() {
   const active = data.plans?.[0];
   const title =
     links.find((l) => l[0] === page)?.[1] ||
-    ({ create: "Composer", post: "Shared lesson", u: "Profile" } as Row)[
-      page
-    ] ||
+    (
+      {
+        new: "Create",
+        quizmaker: "Create quiz",
+        create: "Composer",
+        post: "Shared lesson",
+        u: "Profile",
+      } as Row
+    )[page] ||
     "Home";
   const nav = links.filter(([k]) =>
     k === "materials"
@@ -273,9 +304,9 @@ export default function Workspace() {
             </button>
           ))}
           {flags.posts && (
-            <button className="primary" onClick={() => edit()}>
+            <button className="primary" onClick={() => go("/new")}>
               <Plus />
-              Create post
+              Create
             </button>
           )}
         </aside>
@@ -289,6 +320,23 @@ export default function Workspace() {
               <Menu />
             </button>
             <h1>{title}</h1>
+            {me && (
+              <button
+                className="quick-search"
+                aria-label="Search everything"
+                onClick={() => go("/discover")}
+              >
+                <Search />
+              </button>
+            )}
+            {me && (
+              <button
+                aria-label="Notifications"
+                onClick={() => go("/notifications")}
+              >
+                <Bell />
+              </button>
+            )}
             <button
               className="push"
               aria-label="Refresh"
@@ -312,6 +360,12 @@ export default function Workspace() {
               {me ? "@" + me.handle : "Sign in"}
             </button>
           </header>
+          {data.site?.brand && data.site.brand !== "SkillBoost" && (
+            <strong>{data.site.brand}</strong>
+          )}
+          {data.site?.announcement && (
+            <p className="panel">{data.site.announcement}</p>
+          )}
           <div className="columns">
             <motion.div
               className="stack content"
@@ -325,10 +379,26 @@ export default function Workspace() {
                 ) : (
                   <button onClick={() => load()}>Retry connection</button>
                 )
+              ) : flags.maintenance &&
+                !["super", "admin"].includes(me?.role) ? (
+                <>
+                  <section className="panel">Maintenance in progress.</section>
+                  <Account ctx={ctx} />
+                </>
               ) : guest || page === "settings" ? (
                 <Account ctx={ctx} />
               ) : (
                 <>
+                  {page === "new" && <Create ctx={ctx} />}
+                  {page === "privacy" && <Privacy ctx={ctx} />}
+                  {page === "discover" && <Discover ctx={ctx} />}
+                  {page === "quizmaker" && <QuizMaker ctx={ctx} />}
+                  {page === "learning" && (
+                    <Learning ctx={ctx} tab={slug || "today"} />
+                  )}
+                  {page === "career" && <Career ctx={ctx} />}
+                  {page === "notifications" && <Notifications ctx={ctx} />}
+                  {page === "interview" && <InterviewSetup ctx={ctx} />}
                   {!page && (
                     <>
                       <section className="hero">
@@ -354,6 +424,26 @@ export default function Workspace() {
                           <ArrowUpRight />
                         </button>
                       </section>
+                      {me && (
+                        <div className="shortcuts">
+                          <button onClick={() => go("/learning")}>
+                            <Clock3 />
+                            10 min
+                          </button>
+                          <button onClick={() => go("/materials")}>
+                            <Files />
+                            Materials
+                          </button>
+                          <button onClick={() => go("/learning/mistakes")}>
+                            <NotebookPen />
+                            Mistakes
+                          </button>
+                          <button onClick={() => go("/career")}>
+                            <Briefcase />
+                            Career
+                          </button>
+                        </div>
+                      )}
                       <div className="tabs">
                         {["For you", "Following"].map((t) => (
                           <button
@@ -374,14 +464,47 @@ export default function Workspace() {
                   {page === "u" && creator && (
                     <section className="panel stack">
                       <h2>
-                        {creator.name} {creator.private ? <Lock /> : null}
+                        {creator.name} {creator.badge ? "✓ " : ""}
+                        {creator.private ? <Lock /> : null}
                       </h2>
                       <small>@{creator.handle}</small>
                       {!creator.locked && (
                         <>
                           <p>
+                            {creator.banner ? (
+                              <img
+                                className="banner"
+                                alt="Profile cover"
+                                src={"/api/media?photo=cover&id=" + creator.id}
+                              />
+                            ) : null}
+                            {creator.photo ? (
+                              <img
+                                className="portrait"
+                                alt={creator.name}
+                                src={"/api/media?photo=avatar&id=" + creator.id}
+                              />
+                            ) : null}
                             {creator.bio} {creator.interests}
                           </p>
+                          {creator.about && (
+                            <div className="stack">
+                              <b>{creator.about.skills}</b>
+                              <p>{creator.about.experience}</p>
+                              <p className="whitespace-pre-wrap">
+                                {creator.about.portfolio}
+                              </p>
+                              {creator.about.url && (
+                                <a
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  href={creator.about.url}
+                                >
+                                  Open portfolio ↗
+                                </a>
+                              )}
+                            </div>
+                          )}
                           <strong>
                             {creator.followers} followers · {creator.following}{" "}
                             following
@@ -393,6 +516,9 @@ export default function Workspace() {
                           <>
                             <button onClick={() => go("/settings")}>
                               Edit profile
+                            </button>
+                            <button onClick={() => go("/privacy")}>
+                              Portfolio and privacy
                             </button>
                             <button onClick={() => go("/inbox")}>
                               Manage followers
@@ -571,7 +697,32 @@ export default function Workspace() {
                       })}
                     </div>
                   )}
-                  {page === "admin" && data.metrics && <Admin ctx={ctx} />}
+                  {page === "admin" && data.metrics && (
+                    <>
+                      <Operations ctx={ctx} />
+                      <Admin ctx={ctx} />
+                    </>
+                  )}
+                  {["notes", "saved"].includes(page) && (
+                    <select
+                      aria-label="Folder"
+                      value={folder}
+                      onChange={(e) => sort(e.target.value)}
+                    >
+                      <option value="">All folders</option>
+                      {data.folders?.map((f: Row) => (
+                        <option key={f.folder}>{f.folder}</option>
+                      ))}
+                    </select>
+                  )}
+                  {feeds && cards.length > 0 && me && (
+                    <button className="soft" onClick={() => present(true)}>
+                      Present · Focus mode
+                    </button>
+                  )}
+                  {focusMode && (
+                    <Presentation ctx={ctx} close={() => present(false)} />
+                  )}
                   {page === "interview" && !busy && <Interview ctx={ctx} />}
                   {feeds && (
                     <>
@@ -700,8 +851,8 @@ export default function Workspace() {
               </section>
               {me && !page && (
                 <small>
-                  Your primary field gets priority within each page of recent
-                  public lessons.
+                  Your interests, field, plans and weak topics guide
+                  recommendations.
                 </small>
               )}
             </div>
@@ -715,25 +866,17 @@ export default function Workspace() {
             {l}
           </button>
         ))}
-        {flags.materials && (
-          <button onClick={() => go("/materials")}>
-            <Files />
-            Files
-          </button>
-        )}
-        {flags.posts && (
-          <button className="primary" onClick={() => edit()}>
-            <Plus />
-            Post
-          </button>
-        )}
-        <button onClick={() => go("/notes")}>
-          <NotebookPen />
-          Notes
+        <button className="primary" onClick={() => go("/new")}>
+          <Plus />
+          Create
         </button>
-        <button onClick={() => go("/plans")}>
-          <Route />
-          Plans
+        <button onClick={() => go("/learning")}>
+          <GraduationCap />
+          Learning
+        </button>
+        <button onClick={() => go(me ? "/u/" + me.handle : "/settings")}>
+          <UserRound />
+          Profile
         </button>
       </nav>
       {msg && (
@@ -818,7 +961,12 @@ function Admin({ ctx: c }: { ctx: Row }) {
         <summary>Public posts</summary>
         {c.posts.map((x: Row) => (
           <button key={x.id} onClick={() => c.act("moderate", { id: x.id })}>
-            {x.status === "hidden" ? "Restore" : "Hide"} #{x.id} · {x.title}
+            {x.status === "pending"
+              ? "Approve"
+              : x.status === "hidden"
+                ? "Restore"
+                : "Hide"}{" "}
+            #{x.id} · {x.title}
           </button>
         ))}
       </details>
