@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { CardTools, Poll } from "./extras";
 import Markdown from "react-markdown";
+import { readApiResponse } from "../lib/api-response";
 import {
   Bookmark,
   Heart,
@@ -23,9 +24,7 @@ export async function api(a: string, b: Row = {}) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...b, a }),
   });
-  const data = await res.json();
-  if (!res.ok) throw Error(data.error || "Please retry");
-  return data;
+  return readApiResponse(res);
 }
 export function notice(s: string) {
   window.dispatchEvent(new CustomEvent("notice", { detail: s }));

@@ -4,7 +4,17 @@ import { community } from "../../lib/community";
 import { settings } from "../../lib/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { pool, context, hash, Failure, check } from "../../lib/db";
+import {
+  pool,
+  context,
+  hash,
+  Failure,
+  check,
+  databaseUnavailable,
+  logFailure,
+  rollback,
+} from "../../lib/db";
+import type { PoolConnection } from "mysql2/promise";
 import { materials, purge } from "../../lib/materials";
 import { groups } from "../../lib/groups";
 import { auth } from "../../lib/auth";
@@ -15,12 +25,21 @@ import { admin } from "../../lib/admin";
 import { summarize } from "../../lib/ai";
 export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
-  const c = await pool().getConnection();
+  let c: PoolConnection | undefined;
+  let phase = "validation",
+    transaction = false;
   try {
+    if (!process.env.APP_URL)
+      logFailure("/api", phase, { code: "APP_CONFIG_MISSING" });
     check(
-      process.env.APP_URL &&
-        req.headers.get("origin") === process.env.APP_URL &&
-        req.headers.get("content-type") === "application/json",
+      process.env.APP_URL,
+      "SkillBoost is temporarily unavailable. Please retry later.",
+      503,
+    );
+    check(
+      req.headers.get("origin") === process.env.APP_URL &&
+        req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ===
+          "application/json",
       "Invalid origin",
     );
     check(
@@ -28,8 +47,13 @@ export async function POST(req: NextRequest) {
       "Request too large",
       413,
     );
-    const b = await req.json(),
-      a = z.string().max(30).parse(b?.a);
+    const b = await req.json().catch(() => {
+      check(false, "Invalid JSON request.", 400);
+    });
+    const a = z.string().max(30).parse(b?.a);
+    phase = "connect";
+    c = await pool().getConnection();
+    phase = "query";
     const db = context(c, req),
       { q, one } = db;
     const authAction = [
@@ -90,6 +114,7 @@ export async function POST(req: NextRequest) {
       );
     }
     await c.beginTransaction();
+    transaction = true;
     const me = await db.session(),
       id = me?.id || 0,
       cleanup: string[] = [],
@@ -371,6 +396,7 @@ export async function POST(req: NextRequest) {
       data = { cookie: "" };
     } else check(false);
     await c.commit();
+    transaction = false;
     if (removed.length) await purge(removed, q);
     for (const key of cleanup) await discard(key);
     const { cookie, ...payload } = data;
@@ -388,13 +414,12 @@ export async function POST(req: NextRequest) {
       });
     return res;
   } catch (e: any) {
-    await c.rollback();
+    if (c && transaction) await rollback(c, "/api");
     const invalid = e instanceof z.ZodError,
-      duplicate = e.code === "ER_DUP_ENTRY";
+      duplicate = e?.code === "ER_DUP_ENTRY",
+      unavailable = phase === "connect" || databaseUnavailable(e);
     if (!(e instanceof Failure || invalid || duplicate))
-      console.error(
-        JSON.stringify({ event: "request_failed", code: e.code || "internal" }),
-      );
+      logFailure("/api", phase, e);
     return NextResponse.json(
       {
         error:
@@ -407,11 +432,23 @@ export async function POST(req: NextRequest) {
                 e.issues[0].message
               : duplicate
                 ? "That entry already exists."
-                : "Request failed. Please retry.",
+                : unavailable
+                  ? "SkillBoost is temporarily unavailable. Please retry later."
+                  : "Request failed. Please retry.",
       },
-      { status: e.status || (invalid || duplicate ? 400 : 500) },
+      {
+        status:
+          e instanceof Failure
+            ? e.status
+            : invalid || duplicate
+              ? 400
+              : unavailable
+                ? 503
+                : 500,
+        headers: { "Cache-Control": "private, no-store" },
+      },
     );
   } finally {
-    c.release();
+    c?.release();
   }
 }

@@ -1,10 +1,19 @@
 import { NextRequest } from "next/server";
-import { pool, context, visible, join } from "../../../lib/db";
+import {
+  pool,
+  context,
+  visible,
+  join,
+  databaseUnavailable,
+  logFailure,
+} from "../../../lib/db";
+import type { PoolConnection } from "mysql2/promise";
 import { location } from "../../../lib/media";
 import { readFile } from "node:fs/promises";
 export async function GET(req: NextRequest) {
-  const c = await pool().getConnection();
+  let c: PoolConnection | undefined;
   try {
+    c = await pool().getConnection();
     const db = context(c, req),
       id = (await db.session())?.id || 0;
     const p = req.nextUrl.searchParams;
@@ -51,9 +60,16 @@ export async function GET(req: NextRequest) {
           },
         },
       );
-  } catch {
+  } catch (e) {
+    if (!c || databaseUnavailable(e)) {
+      logFailure("/api/media", c ? "query" : "connect", e);
+      return new Response(null, {
+        status: 503,
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
   } finally {
-    c.release();
+    c?.release();
   }
   return new Response(null, { status: 404 });
 }

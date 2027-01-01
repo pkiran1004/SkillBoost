@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { OAuth2Client } from "google-auth-library";
-import { pool, context, hash, token, check } from "../../../lib/db";
+import {
+  pool,
+  context,
+  hash,
+  token,
+  check,
+  databaseUnavailable,
+  logFailure,
+  rollback,
+} from "../../../lib/db";
+import type { PoolConnection } from "mysql2/promise";
 import { login } from "../../../lib/auth";
 export async function GET(req: NextRequest) {
   const { APP_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
@@ -12,8 +22,9 @@ export async function GET(req: NextRequest) {
     GOOGLE_CLIENT_SECRET,
     APP_URL + "/api/google",
   );
-  const c = await pool().getConnection();
+  let c: PoolConnection | undefined;
   try {
+    c = await pool().getConnection();
     const db = context(c, req),
       { one, q } = db,
       params = req.nextUrl.searchParams,
@@ -132,10 +143,12 @@ export async function GET(req: NextRequest) {
     }
     await c.commit();
     return res;
-  } catch {
-    await c.rollback();
+  } catch (e) {
+    if (!c || databaseUnavailable(e))
+      logFailure("/api/google", c ? "query" : "connect", e);
+    if (c) await rollback(c, "/api/google");
     return NextResponse.redirect(APP_URL + "/settings?google=unavailable");
   } finally {
-    c.release();
+    c?.release();
   }
 }

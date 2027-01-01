@@ -89,7 +89,8 @@ export default function Workspace() {
     [open, menu] = useState(false),
     [initial, start] = useState<Row>({}),
     [refresh, bump] = useState(0),
-    [busy, wait] = useState(true);
+    [busy, wait] = useState(true),
+    [loadError, setLoadError] = useState("");
   const seq = useRef(0);
   const [page = "", slug] = path.split("/"),
     mode = page ? modes[page] : tab;
@@ -137,6 +138,7 @@ export default function Workspace() {
   async function load(before = 0) {
     const ticket = ++seq.current;
     if (!before) wait(true);
+    setLoadError("");
     try {
       const base = await api("init"),
         user = base.me,
@@ -199,13 +201,8 @@ export default function Workspace() {
         });
     } catch (e: any) {
       if (ticket === seq.current) {
-        say(e.message);
-        put((prev) => ({
-          me: prev.me,
-          flags: prev.flags,
-          domains: prev.domains,
-          cards: [],
-        }));
+        setLoadError(e.message || "SkillBoost could not load. Please retry.");
+        put({});
       }
     } finally {
       if (ticket === seq.current) wait(false);
@@ -436,7 +433,12 @@ export default function Workspace() {
                 busy ? (
                   <div className="skeleton" />
                 ) : (
-                  <button onClick={() => load()}>Retry connection</button>
+                  <section className="panel stack" role="alert">
+                    <p>
+                      {loadError || "SkillBoost could not load. Please retry."}
+                    </p>
+                    <button onClick={() => load()}>Retry connection</button>
+                  </section>
                 )
               ) : flags.maintenance &&
                 !["super", "admin"].includes(me?.role) ? (

@@ -3,7 +3,16 @@ import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { check, context, pool, Failure } from "../../../lib/db";
+import {
+  check,
+  context,
+  pool,
+  Failure,
+  databaseUnavailable,
+  logFailure,
+  rollback,
+} from "../../../lib/db";
+import type { PoolConnection } from "mysql2/promise";
 import {
   authorized,
   materialPath,
@@ -20,8 +29,9 @@ const headers = {
   "Content-Security-Policy": "default-src 'none'; sandbox",
 };
 export async function GET(req: NextRequest) {
-  const c = await pool().getConnection();
+  let c: PoolConnection | undefined;
   try {
+    c = await pool().getConnection();
     const db = context(c, req),
       me = await db.session(),
       p = req.nextUrl.searchParams;
@@ -70,14 +80,16 @@ export async function GET(req: NextRequest) {
         "Content-Length": String(file.length),
       },
     });
-  } catch {
-    return new Response(null, { status: 404, headers });
+  } catch (e) {
+    const unavailable = !c || databaseUnavailable(e);
+    if (unavailable) logFailure("/api/materials", c ? "query" : "connect", e);
+    return new Response(null, { status: unavailable ? 503 : 404, headers });
   } finally {
-    c.release();
+    c?.release();
   }
 }
 export async function POST(req: NextRequest) {
-  const c = await pool().getConnection();
+  let c: PoolConnection | undefined;
   let written = "";
   try {
     check(
@@ -91,6 +103,7 @@ export async function POST(req: NextRequest) {
       "Maximum file size is 5 MB.",
       413,
     );
+    c = await pool().getConnection();
     const db = context(c, req),
       { one, q } = db;
     await c.beginTransaction();
@@ -190,7 +203,10 @@ export async function POST(req: NextRequest) {
     written = "";
     return Response.json({ uuid }, { headers, status: 201 });
   } catch (e: any) {
-    await c.rollback();
+    if (c) await rollback(c, "/api/materials");
+    const unavailable =
+      !(e instanceof Failure) && (!c || databaseUnavailable(e));
+    if (unavailable) logFailure("/api/materials", c ? "query" : "connect", e);
     if (written)
       await unlink(written).catch(() => console.warn("untracked_material"));
     return Response.json(
@@ -198,11 +214,16 @@ export async function POST(req: NextRequest) {
         error:
           e instanceof Failure
             ? e.message
-            : "Upload failed. Check the file and category.",
+            : unavailable
+              ? "SkillBoost is temporarily unavailable. Please retry later."
+              : "Upload failed. Check the file and category.",
       },
-      { headers, status: e instanceof Failure ? e.status : 400 },
+      {
+        headers,
+        status: e instanceof Failure ? e.status : unavailable ? 503 : 400,
+      },
     );
   } finally {
-    c.release();
+    c?.release();
   }
 }

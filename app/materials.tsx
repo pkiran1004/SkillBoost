@@ -15,6 +15,7 @@ import { Preview } from "./preview";
 import { DocumentTools } from "./study";
 import { api, Row, notice } from "./shared";
 import { extract, type Draft } from "../lib/extract";
+import { readApiResponse } from "../lib/api-response";
 const audiences: Record<string, string> = {
   me: "Only me",
   followers: "Followers only",
@@ -143,8 +144,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
           method: "POST",
           body: form,
         });
-        const result = await response.json();
-        if (!response.ok) throw Error(result.error);
+        const result = await readApiResponse(response);
         find("");
         filter("");
         own(true);
