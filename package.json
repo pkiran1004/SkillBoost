@@ -18,7 +18,7 @@
     "worker": "node scripts/worker.mjs",
     "backup:db": "node scripts/backup.mjs db",
     "backup:full": "node scripts/backup.mjs full",
-    "prestart": "node migrate.mjs",
+    "prestart": "node migrate.mjs startup",
     "drive:connect": "node scripts/connect-drive.mjs"
   },
   "dependencies": {

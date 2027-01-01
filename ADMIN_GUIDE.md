@@ -1,5 +1,7 @@
 # Administration
 
+For a fresh site, use the [first-run wizard](SETUP.md#first-installation). It creates the first super administrator and closes automatically. The following trusted CLI procedure is for existing installations or recovery.
+
 1. Configure Brevo or SMTP and register a unique owner account. Verify ownership of the mailbox and the exact handle in the dedicated database.
 2. From trusted server shell access, run `node migrate.mjs promote owner@example.org` with the actual email. This grants super administrator and revokes all sessions of that account. There is no built-in administrative password.
 3. Sign in with password and enter the single-use emailed code within 10 minutes. Administrators, moderators and super administrators require this second step even in local mode.

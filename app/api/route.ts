@@ -1,3 +1,4 @@
+import { installed, localFixtures } from "../../lib/installation";
 import { publicSite, operations } from "../../lib/operations";
 import { learning } from "../../lib/learning";
 import { community } from "../../lib/community";
@@ -115,6 +116,8 @@ export async function POST(req: NextRequest) {
     }
     await c.beginTransaction();
     transaction = true;
+    if (!localFixtures())
+      check(await installed(c), "Complete first-time installation first.", 503);
     const me = await db.session(),
       id = me?.id || 0,
       cleanup: string[] = [],

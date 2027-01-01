@@ -37,7 +37,7 @@ Ran node scripts/smoke.mjs against the local production build with 20 requests a
 
 ## Verification-enabled browser run
 
-Restart the production build with a fresh disposable database after migration. Export DATABASE_URL in the test shell as well. Use the same loopback SMTP settings, leave BREVO_API_KEY empty, set REQUIRE_VERIFICATION=1 and TEST_VERIFIED=1 and set both Google variables to fixture values. Run `npx playwright test -g "verified registration"`. The test reads the loopback inbox and inserts a temporary test ticket directly in the disposable schema to exercise the profile form. Never enable this fixture on a deployed database.
+Start the production build against a disposable database. Complete the first installation test below before running the verified registration test. Export DATABASE_URL in the test shell as well. Use the same loopback SMTP settings, leave BREVO_API_KEY empty, set REQUIRE_VERIFICATION=1 and TEST_VERIFIED=1 and set both Google variables to fixture values. Run `npx playwright test -g "verified registration"`. The test reads the loopback inbox and inserts a temporary test ticket directly in the disposable schema to exercise the profile form. Never enable this fixture on a deployed database.
 
 The Brevo unit tests mock fetch. These checks do not send mail to external recipients or use a real Google OAuth consent screen. Test both separately with staging credentials.
 
@@ -48,3 +48,10 @@ The primary suite uses a local SMTP sink and runs the worker for a selected opte
 Both database and full backups were restored into separate empty MariaDB schemas. Checks included a corrupted copy, a populated target, a media probe and byte comparison of the restored dependency lock file. A full runtime snapshot including installed dependencies and Next build output started on a second port and returned a successful /api/health response. Repeat with your actual engine, representative private files and the host's filesystem limits.
 
 Drive requests, Cloudflare responses and Brevo API delivery were mocked. Local verification does not certify the operator's DNS, OAuth grants, inbox delivery, retention policy or hosting configuration.
+
+
+## First-install tests
+
+Use a dedicated disposable empty MySQL schema with no real data. Export APP_URL=http://localhost:3000, a random temporary SB_INSTALL_TOKEN, REQUIRE_VERIFICATION=1, SMTP_URL=smtp://127.0.0.1:2555, MAIL_FROM=test@example.org, TEST_INSTALL=1 and a temporary private SB_CONFIG_DIR. Leave BREVO_API_KEY empty. Run the server and Playwright with the same settings. Use `npx playwright test -g "first install"` before the verification-enabled registration test.
+
+Test both a configured DATABASE_URL and, on another fresh instance, an empty DATABASE_URL plus a test-only TEST_INSTALL_FORM MySQL URI for the browser fixture. Pin SB_DB_HOST and SB_DB_PORT for that instance. The second fixture requests database creation and therefore needs a disposable database grant. Check a restart and the worker with the same directory. Never run these fixtures on a live database.

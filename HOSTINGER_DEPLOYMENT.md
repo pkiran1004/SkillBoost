@@ -2,12 +2,21 @@
 
 A push updates the connected branch. The hosting process, database, scheduled worker, provider credentials and public DNS are separate. Confirm the deployed commit and build status in hPanel. Do not put production credentials in GitHub source, client variables, messages or screenshots.
 
+## First visit on Hostinger
+
+For a new site, configure the exact HTTPS APP_URL, a private random SB_INSTALL_TOKEN, MAIL_FROM and BREVO_API_KEY in hPanel. Set MEDIA_DIR to persistent protected storage. Open the domain after restarting. The [first-install guide](SETUP.md#first-installation) explains database choices, owner verification and key removal.
+
+- **Using the database form** — Leave DATABASE_URL blank. Pin SB_DB_HOST and SB_DB_PORT if the database is remote. Choose a private persistent SB_CONFIG_DIR outside public_html and the checkout. The web process and cron commands must have access to the same directory.
+- **Using hosting secrets** — Set DATABASE_URL to the dedicated MySQL database. The installer uses it without displaying the password or writing a second copy.
+- **Limited database privileges** — Create a database and MySQL user in hPanel first. Use the exact prefixed names. The installer initializes tables and the first owner. Database creation in the form is optional and needs a server grant.
+- **After verification** — Remove SB_INSTALL_TOKEN from hPanel and restart. Do not remove the MySQL or email settings. Do not cache the installer or API at Cloudflare.
+
 ## 1. Start the site
 
-1. Keep the existing Hostinger GitHub connection on main, project root, Node 24, npm ci, npm run build and npm start. Keep the platform-assigned port. The npm prestart hook runs the additive migration. If the host starts Next directly, run npm run db from the deployed checkout with the runtime variables before accepting traffic. The schema requires a dedicated MySQL database and CREATE privileges. Preserve the current database, uploads and encryption keys during upgrades.
-2. Set APP_URL to your actual HTTPS origin without a trailing slash. Set DATABASE_URL, MEDIA_DIR, REQUIRE_VERIFICATION=1, MAIL_FROM and BREVO_API_KEY using [Setup](SETUP.md). Redirect other hostnames to this origin. Set SITE_OPERATOR to the actual operator and CONTACT_EMAIL to a public support address. Review the [privacy policy](app/site.tsx), terms, retention, provider list and local obligations before collecting real user data.
+1. Keep the existing Hostinger GitHub connection on main, project root, Node 24, npm ci, npm run build and npm start. Keep the platform-assigned port. The npm prestart hook applies migrations to existing installations. On an upgrade where the host starts Next directly, run npm run db from the deployed checkout with the runtime variables before accepting traffic. The schema requires a dedicated MySQL database and CREATE privileges. Preserve the current database, uploads and encryption keys during upgrades.
+2. Set APP_URL to your actual HTTPS origin without a trailing slash. Set the database connection as described above, MEDIA_DIR, REQUIRE_VERIFICATION=1, MAIL_FROM and BREVO_API_KEY using [Setup](SETUP.md). Redirect other hostnames to this origin. Set SITE_OPERATOR to the actual operator and CONTACT_EMAIL to a public support address. Review the [privacy policy](app/site.tsx), terms, retention, provider list and local obligations before collecting real user data.
 3. Create a writable, persistent MEDIA_DIR outside the project, web root and backup directory. Keep media, recovery and backup directories separate, accessible only to the application user. Check that each survives redeploys. Use chmod 700 on private directories. The full archive needs free disk space for both the encrypted archive and extracted files. Confirm memory, inode and cron runtime limits on your plan.
-4. Open /api/health and check for HTTP 200 and {"ok":true}. Load /, verify a test account and check access from a second browser. Create the first owner with [the trusted CLI](ADMIN_GUIDE.md). Keep one owner with a password, verified mailbox and working email delivery. Confirm login and recovery before enabling maintenance.
+4. Open /api/health and check for HTTP 200 and {"ok":true}. Load /, verify a test account and check access from a second browser. Create the first owner in the installer. For existing sites see [the trusted CLI](ADMIN_GUIDE.md). Keep one owner with a password, verified mailbox and working email delivery. Confirm login and recovery before enabling maintenance.
 5. Test registration, Google linking, a private upload and a backup round trip with disposable content before inviting real users. Use npm run e2e only on an isolated disposable database. It modifies accounts and settings.
 
 ## 2. Configure scheduled work

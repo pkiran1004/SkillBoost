@@ -1,3 +1,4 @@
+import {databaseURL} from "../scripts/database-config.mjs";
 import mysql, { type PoolConnection } from "mysql2/promise";
 import { drizzle } from "drizzle-orm/mysql2";
 import { sql } from "drizzle-orm";
@@ -6,7 +7,7 @@ import { promisify } from "node:util";
 import type { NextRequest } from "next/server";
 const globalDb = globalThis as typeof globalThis & { pool?: mysql.Pool };
 export function pool() {
-  const uri = process.env.DATABASE_URL;
+  const uri = databaseURL();
   if (!uri)
     throw Object.assign(new Error("Database configuration missing"), {
       code: "DB_CONFIG_MISSING",

@@ -8,6 +8,10 @@ A social learning workspace for turning notes into lessons, practising interview
 
 ![Desktop feed with a Docker lesson](docs/home.png)
 
+## First visit
+
+A fresh site opens a guided installation with database setup, first administrator creation and email verification. Existing accounts keep the normal sign-in flow. Set a temporary private `SB_INSTALL_TOKEN` and working email credentials on the host, then follow the [first-run instructions](SETUP.md#first-installation). Remove the key once the owner is verified.
+
 ## Start here for a connected Hostinger deployment
 
 Use Node 24, npm ci, npm run build and npm start. Configure the server environment and run the [scheduled worker](HOSTINGER_DEPLOYMENT.md#2-configure-scheduled-work). Without that worker, reminders, broadcasts and dashboard backup jobs stay queued. The web process handles login codes directly. Confirm the deployment commit in hPanel and check /api/health.
@@ -83,8 +87,7 @@ git clone https://github.com/pkiran1004/SkillBoost.git
 cd SkillBoost
 npm ci
 cp .env.example .env
-# Set DATABASE_URL, APP_URL, MEDIA_DIR and mail settings before continuing
-npm run db
+# Set APP_URL, SB_INSTALL_TOKEN, MEDIA_DIR and mail settings before continuing
 npm run dev
 ~~~
 

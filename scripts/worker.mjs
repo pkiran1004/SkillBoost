@@ -1,7 +1,13 @@
 import env from "@next/env";
 import mysql from "mysql2/promise";
 import { deliver, bulletin } from "./delivery.mjs";
+import { databaseURL } from "./database-config.mjs";
 env.loadEnvConfig(process.cwd());
+const configured = databaseURL();
+if (configured) process.env.DATABASE_URL = configured;
+
+if (!configured)
+  throw Error("Complete installation before starting the worker");
 const { runArchive } = await import("./archive.mjs");
 const db = await mysql.createConnection({
   uri: process.env.DATABASE_URL,

@@ -328,3 +328,86 @@ test("verified registration and Google profile completion", async ({
     server.close();
   }
 });
+
+test("first install initializes MySQL, verifies the owner and closes setup", async ({
+  page,
+}) => {
+  test.skip(
+    !process.env.TEST_INSTALL,
+    "Use a new disposable database and SMTP sink",
+  );
+  const key = process.env.SB_INSTALL_TOKEN!;
+  const { server, read, clear } = await mailbox();
+  const send = (path: string, b: object) =>
+    page.request.post(path, {
+      headers: { Origin: "http://localhost:3000" },
+      data: b,
+    });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByText("Connect your database")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(390);
+    expect(
+      (
+        await send("/api/install", { key: "incorrect", action: "connect" })
+      ).status(),
+    ).toBe(403);
+    await page.getByLabel("Private setup key").fill(key);
+    if (process.env.TEST_INSTALL_FORM) {
+      const fixture = new URL(process.env.TEST_INSTALL_FORM);
+      await page.getByLabel("Database name").fill(fixture.pathname.slice(1));
+      await page.getByLabel("Database user").fill(fixture.username);
+      await page
+        .getByLabel("Database password")
+        .fill(decodeURIComponent(fixture.password));
+      await page.getByLabel("Create the database if missing").check();
+    }
+    await page.getByText("Connect and initialize").click();
+    await expect(page.getByText("Create the first admin")).toBeVisible();
+    expect((await send("/api", { a: "register" })).status()).toBe(503);
+    await page.getByLabel("Display name").fill("First Owner");
+    await page.getByLabel("Username").fill("first_owner");
+    await page.getByLabel("Admin email").fill("first-owner@example.org");
+    await page.getByLabel("Admin password").fill("test-owner-passphrase");
+    await page.getByLabel("Confirm password").fill("test-owner-passphrase");
+    await page.getByText("Send verification code").click();
+    const code = page.getByLabel("Verification code");
+    await expect(code).toBeVisible();
+    const otp = () => read().match(/\r\n(\d{6})\r\n/)![1];
+    const correct = otp();
+    await code.fill(correct === "000000" ? "000001" : "000000");
+    await page.getByText("Finish installation").click();
+    await expect(page.locator("form [role=alert]")).toContainText("Incorrect");
+    await code.fill(correct);
+    await page.getByText("Finish installation").click();
+    await expect(page.getByText("SkillBoost is installed")).toBeVisible();
+    expect(
+      (await send("/api/install", { key, action: "connect" })).status(),
+    ).toBe(409);
+    clear();
+    const auth = await (
+      await send("/api", {
+        a: "login",
+        email: "first-owner@example.org",
+        password: "test-owner-passphrase",
+      })
+    ).json();
+    expect(
+      (
+        await send("/api", {
+          a: "code",
+          challengeId: auth.challengeId,
+          code: otp(),
+        })
+      ).status(),
+    ).toBe(200);
+    expect((await send("/api", { a: "console" })).status()).toBe(200);
+    await page.goto("/");
+    await expect(page.getByText("Welcome, First")).toBeVisible();
+  } finally {
+    server.close();
+  }
+});

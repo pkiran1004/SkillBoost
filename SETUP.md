@@ -12,7 +12,10 @@ Copy .env.example to .env using `copy .env.example .env` in Windows Command Prom
 
 | Key | Value |
 | --- | --- |
-| DATABASE_URL | mysql://USER:PASSWORD@HOST:3306/DATABASE, with URL-encoded credentials |
+| DATABASE_URL | Optional on first run. Leave blank for the MySQL form, or use mysql://USER:PASSWORD@HOST:3306/DATABASE with URL-encoded credentials. |
+| SB_INSTALL_TOKEN | Temporary owner-only random key, at least 32 characters. Remove after successful installation. |
+| SB_CONFIG_DIR | Private persistent directory for form-entered credentials, outside the web root, project, backups and media. Defaults to ~/.skillboost. |
+| SB_DB_HOST, SB_DB_PORT | For the form only. Pin a remote MySQL host here. Otherwise choose localhost or 127.0.0.1. Port defaults to 3306. |
 | APP_URL | http://localhost:3000 without a trailing slash. Open this exact origin. |
 | MEDIA_DIR | Absolute writable directory outside the checkout and web root. Windows example C:\SkillBoostData\media |
 | BREVO_API_KEY | Server-only transactional API key. Takes priority over SMTP_URL. |
@@ -20,12 +23,19 @@ Copy .env.example to .env using `copy .env.example .env` in Windows Command Prom
 | MAIL_FROM | Authorized sender address |
 | REQUIRE_VERIFICATION | 1 for email verification. Only for isolated local tests, 0 permits learner signup without mail. Privileged login always requires mail. |
 
-~~~sh
-npm run db
-npm run dev
-~~~
+## First installation
 
-Open http://localhost:3000 and check /api/health. Choose Sign in → Create account. Use at least 12 characters for the password. Enter the emailed code to start your session. Stop development before running a production build.
+1. Generate a new secret locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Set it as SB_INSTALL_TOKEN in the hosting environment or private .env. Never commit it or pass it in a URL. Configure APP_URL and working mail credentials before opening setup.
+2. Run `npm run dev` locally or the normal production build and start commands. Open your site at its configured origin. On a fresh installation the setup screen replaces the regular feed. A missing installation key keeps the screen locked.
+3. Enter your setup key. If DATABASE_URL is blank, enter the MySQL host, database name, username and password. Use the raw password in the form. Choose **Create the database if missing** only when the MySQL account has database creation privileges. On shared hosting use an empty database and associated user from the hosting panel. Select **Connect and initialize** to create the tables and starter content.
+4. Enter the first administrator's name, username, email and a separate password of at least 12 characters. Verify the six-digit code in the same tab within ten minutes. Five incorrect attempts require another code. The installer creates a private super administrator only after confirmation.
+5. Remove SB_INSTALL_TOKEN and restart the app. Keep the storage directory, site origin and database settings. Sign in with the new account, complete the normal email challenge and open Admin. Check /api/health. A subsequent visit must show the regular site.
+
+**Existing installations** with any account beyond the starter Studio user skip the wizard. Use [trusted server administration](ADMIN_GUIDE.md) to promote an existing account if needed. A database outage does not authorize replacing its credentials through the installer. For local fixtures only, REQUIRE_VERIFICATION=0 on HTTP localhost without a setup key retains the CLI-seeded development flow.
+
+**Credential storage** — DATABASE_URL takes priority. Otherwise the form writes a server-only mysql.url file with permissions 0600 in a private origin-specific subdirectory. Back it up separately as a secret. Keep the same APP_URL and SB_CONFIG_DIR across all instances, jobs and redeploys. For a domain change, configure DATABASE_URL before changing APP_URL. If the filesystem is ephemeral, use hosting environment variables instead. To change a saved connection, update DATABASE_URL on the server and restart.
+
+Stop development before a production build.
 
 ~~~sh
 npm run check

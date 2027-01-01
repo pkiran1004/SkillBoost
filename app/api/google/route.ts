@@ -1,3 +1,4 @@
+import { installed, localFixtures } from "../../../lib/installation";
 import { NextRequest, NextResponse } from "next/server";
 import { OAuth2Client } from "google-auth-library";
 import {
@@ -25,6 +26,8 @@ export async function GET(req: NextRequest) {
   let c: PoolConnection | undefined;
   try {
     c = await pool().getConnection();
+    if (!localFixtures())
+      check(await installed(c), "Complete first-time installation first.", 503);
     const db = context(c, req),
       { one, q } = db,
       params = req.nextUrl.searchParams,
