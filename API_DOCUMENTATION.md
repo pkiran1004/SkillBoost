@@ -66,3 +66,20 @@ Send each request to POST /api with the exact configured Origin. The first respo
 A successful sign-in sets the sb cookie. Recovering a password clears sessions and requires a new login. A protected write without a session returns 401. Invalid or used codes return 403, throttled attempts return 429 and delivery failures return 503.
 
 Admin accepts page (zero-based), search and days (7, 30 or 90). The bulkTopics action accepts a domain ID and entries containing tech, topic and prerequisite strings. Send an empty string for no prerequisite.
+
+## 0.5 actions
+
+| Access | POST /api action | Inputs |
+| --- | --- | --- |
+| Public | contact | email, subject, body, token. The provider must verify the contact action and current hostname. |
+| Member | memberOptions | portrait (man, woman, person or initials) and boolean mailOpt |
+| Member | remind, cancelReminder | title, body and ISO UTC when, or the owned reminder id |
+| Admin | console, recipients | Dashboard status or category, domain, search and after user ID |
+| Admin | broadcast, cancelDelivery | ids array, title and body, or delivery id |
+| Admin | closeInquiry, deleteInquiry | id |
+| Admin | promptSettings, purgeCache | seconds or boolean cloud |
+| Admin | promotion, togglePromotion, deletePromotion | placement, routeName, audience, title, body, HTTPS url, ISO starts and ends, or id |
+| Owner | backupSchedule | hour in UTC, day with Monday zero, sync boolean. Use -1 to disable the hour or weekday. |
+| Owner | backupJob, cancelJob | operation (db, full, verify, restore, upload, download or delete), archive for existing backups, or job id for cancellation. Restore and delete require password and the exact archive filename in confirm. |
+
+The server checks roles and current session for each action. Do not record request bodies containing credentials or contact information.

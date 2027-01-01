@@ -29,3 +29,11 @@ Email codes depend on mailbox security. New browser alerts rely on client header
 Codes are six digits, single use, tied to a random challenge and valid for ten minutes. The API accepts five submissions per challenge and up to three requests per address per ten-minute window for each of recovery and passwordless login. Configure an edge IP limit and provider quota monitoring before public access. Keep the trusted proxy header unset unless the proxy overwrites it. Use test-only mail and database credentials for automated tests.
 
 A Google callback validates state, browser cookie, ID token, nonce and verified email. Existing accounts must link deliberately. A pending registration ticket cannot authorize posting. Restrict logs for request bodies, cookies and OAuth query strings. Protect the sender mailbox and monitor account recovery requests.
+
+## 0.5 operator safeguards
+
+Guest discovery excludes private accounts. Public author cards expose names and handles. Profile photos, covers and detailed profile data require a session and profile authorization. The optional announcement queue rechecks account status and consent at send time. Review access to contact and email records and define a retention policy for your deployment.
+
+Backup jobs are restricted to the super administrator. Restoration and local deletion require password re-entry and explicit filename confirmation. Store recovery credentials outside the app, rotate them after a rehearsal, and make sure the recovery database user cannot modify the primary schema. Keep archive folders inaccessible over HTTP. Restore only your own authenticated archives. A restored application contains executable files. Use a trusted clean checkout for recovery if the original host may have been compromised.
+
+The public contact form is closed without Turnstile keys. Administrative promotions allow plain text and HTTPS destinations. Review sponsors and destination links regularly. Configure Cloudflare with the narrowest permissions described in HOSTINGER_DEPLOYMENT.md.

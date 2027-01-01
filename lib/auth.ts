@@ -151,6 +151,14 @@ export async function auth(db: DB, a: string, b: any, flags: any) {
       p.bio,
       p.interests,
     );
+    await q(
+      "INSERT INTO member_options(uid,portrait) VALUES(?,?)",
+      r.insertId,
+      z
+        .enum(["initials", "man", "woman", "person"])
+        .default("person")
+        .parse(b.portrait),
+    );
     if (google) {
       await q(
         "INSERT INTO identities VALUES(?,?)",

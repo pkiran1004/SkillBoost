@@ -72,6 +72,26 @@ export function Field({ label, k, d, set, options, area, ...props }: Row) {
     </label>
   );
 }
+export function Portrait({
+  user,
+  large = false,
+}: {
+  user: Row;
+  large?: boolean;
+}) {
+  const icon: Row = { man: "👨", woman: "👩", person: "🧑" };
+  return user.photo ? (
+    <img
+      className={large ? "portrait" : "avatar"}
+      alt=""
+      src={"/api/media?photo=avatar&id=" + (user.owner || user.id)}
+    />
+  ) : (
+    <span aria-hidden="true" className={large ? "avatar big-face" : "avatar"}>
+      {icon[user.portrait] || user.name?.slice(0, 1)}
+    </span>
+  );
+}
 export function Card({
   c,
   ctx,
@@ -103,7 +123,7 @@ export function Card({
           disabled={preview}
           onClick={() => go("/u/" + c.handle)}
         >
-          <span className="avatar">{c.name?.slice(0, 1)}</span>
+          <Portrait user={c} />
           <span>
             {c.name}
             <small>
@@ -186,7 +206,8 @@ export function Card({
         {c.kind === "Poll" && !preview && me ? (
           <Poll c={c} />
         ) : c.kind === "Video" ? (
-          flags.video && (
+          flags.video &&
+          (ctx.optional ? (
             <iframe
               title={c.title}
               src={
@@ -195,7 +216,11 @@ export function Card({
               }
               allowFullScreen
             />
-          )
+          ) : (
+            <button onClick={ctx.cookies}>
+              Enable optional media in cookie settings
+            </button>
+          ))
         ) : (
           <Markdown
             components={{
@@ -254,7 +279,11 @@ export function Card({
             className="attachment"
             loading="lazy"
             alt={c.alt}
-            src={c.image || c.externalUrl || "/api/media?id=" + c.id}
+            src={
+              c.image ||
+              (ctx.optional && c.externalUrl) ||
+              "/api/media?id=" + c.id
+            }
           />
         )}
         {!!c.slideCount && (

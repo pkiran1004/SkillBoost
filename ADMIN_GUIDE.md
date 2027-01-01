@@ -27,3 +27,9 @@ For bulk topics, select a domain and paste up to 100 rows. Each row needs a tech
 Docker | Container logs | Linux shell
 Docker | Multi-stage builds | Dockerfile basics
 ~~~
+
+## Site controls in 0.5
+
+Administrators and super administrators can review contact requests, schedule promotions, set the guest prompt, select opted-in recipients and purge brand assets. Moderators have no access to those operations. Backup scheduling, Drive transfers and restore jobs are exclusive to the super administrator. Configure the worker and protected storage before queuing jobs. [Open the operating guide](HOSTINGER_DEPLOYMENT.md).
+
+For privacy, the broadcast selector returns handles, names and categories. It does not return email addresses. Filter by category and field, then search by name or handle. Changing a filter clears the selection. Select up to 50 accounts per batch. Check the delivery log before repeating a send. Do not use announcements to request credentials or one-time codes.

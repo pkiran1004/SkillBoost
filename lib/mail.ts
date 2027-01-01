@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { deliver } from "../scripts/delivery.mjs";
 import { check } from "./db";
 
 const titles = {
@@ -35,44 +35,9 @@ export function template(purpose: Purpose, code: string) {
 }
 
 export async function sendCode(email: string, purpose: Purpose, code: string) {
-  const { BREVO_API_KEY, SMTP_URL, MAIL_FROM } = process.env;
   check(mailReady(), "Email delivery is not configured.", 503);
-  const { subject, text, html } = template(purpose, code);
   try {
-    if (BREVO_API_KEY) {
-      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-        headers: {
-          "api-key": BREVO_API_KEY,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          sender: { name: "SkillBoost", email: MAIL_FROM },
-          to: [{ email }],
-          subject,
-          textContent: text,
-          htmlContent: html,
-        }),
-      });
-      if (!response.ok) throw Error();
-    } else {
-      await nodemailer
-        .createTransport({
-          url: SMTP_URL!,
-          connectionTimeout: 8000,
-          greetingTimeout: 8000,
-          socketTimeout: 10000,
-        })
-        .sendMail({
-          from: { name: "SkillBoost", address: MAIL_FROM! },
-          to: email,
-          subject,
-          text,
-          html,
-        });
-    }
+    await deliver(email, template(purpose, code));
   } catch {
     check(false, "Email could not be sent. Please try later.", 503);
   }

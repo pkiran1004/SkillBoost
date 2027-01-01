@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
       !["super", "admin"].includes((await db.session())?.role)
     )
       return new Response(null, { status: 503 });
+    if (p.has("photo") && !id) return new Response(null, { status: 404 });
     const field = p.get("photo") === "cover" ? "cover" : "avatar";
     const card = p.has("photo")
       ? await db.one(

@@ -77,3 +77,7 @@ If the API key is empty, SMTP_URL is used instead. A Brevo error returns a deliv
 4. Test a fresh Google address, finish the profile within ten minutes and sign out. Sign in again with the same Google account. To connect an existing verified account, sign in normally and open Privacy → Link Google. Matching addresses alone never merge accounts.
 
 A callback failure returns to Settings. Confirm the redirect URI, cookies, account verification, maintenance state and registration switch. Keep OAuth parameters out of access logs. Schedule `node migrate.mjs clean` to remove expired sessions, tickets and rate-limit records.
+
+## Upgrade to 0.5
+
+Use the [Hostinger checklist](HOSTINGER_DEPLOYMENT.md) for scheduling, Drive, Turnstile, cache permissions, email and recovery targets. Run npm ci, npm run db, npm run build and npm start. The npm start lifecycle also applies the migration. Add npm run worker to the scheduler with the same server environment. Never start it in automated tests against real data.

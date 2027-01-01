@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { MemberControls } from "./controls";
 import { api, Row, notice } from "./shared";
 import { call } from "./study";
 import { compress } from "./forms";
@@ -296,10 +297,11 @@ export function Privacy({ ctx: c }: { ctx: Row }) {
     <div className="stack">
       <section className="panel stack">
         <h2>Profile and portfolio</h2>
+        <MemberControls d={d} c={c} change={change} />
         <small>
           {c.me.private
             ? "Approved followers can see your portfolio."
-            : "Your portfolio is public."}{" "}
+            : "Signed-in members can see your portfolio. Guests see your public posts, name and handle."}{" "}
           Partner matching and rankings require a public account.
         </small>
         <button className="soft" onClick={() => c.go("/settings")}>

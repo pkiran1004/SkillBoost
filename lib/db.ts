@@ -15,7 +15,7 @@ export function pool() {
   }));
 }
 export async function health() {
-  await drizzle(pool()).execute(sql`SELECT id FROM domains LIMIT 1`);
+  await drizzle(pool()).execute(sql`SELECT id FROM site_options WHERE id=1`);
 }
 export class Failure extends Error {
   status = 403;

@@ -862,3 +862,21 @@ header {
 .shortcuts button:hover {
   background: var(--soft);
 }
+.site-links {padding:10px 8px;color:var(--muted)}
+.site-links summary {cursor:pointer}
+.legal a,.consent a,.sb-ad a {color:var(--accent);text-decoration:underline}
+.legal h3 {margin-top:10px}
+.sb-popup {margin:auto;width:min(430px,92vw);color:var(--fg);padding:24px;max-height:90dvh;overflow:auto}
+.sb-popup::backdrop {background:#0d122177;backdrop-filter:blur(3px)}
+.consent,.sb-ad {margin:10px 0 16px}
+.sb-ad {border-left:4px solid var(--accent)}
+.avatar {object-fit:cover;flex:none}
+.avatar.big-face {width:76px;font-size:40px}
+.control-list {max-height:360px;overflow:auto;display:grid;gap:10px}
+.control-list>div {padding:10px;border-bottom:1px solid var(--line)}
+.control-list label {display:flex;align-items:center;gap:8px}
+.control-list input[type=checkbox] {width:auto}
+.ops summary {padding:10px 0;color:var(--accent)}
+.ops .row,.consent .row,.legal .row {flex-wrap:wrap}
+.ops details[open]>summary {margin-bottom:10px}
+button:disabled {opacity:.55;cursor:not-allowed}

@@ -1,6 +1,6 @@
-# SkillBoost 0.4 acceptance matrix
+# SkillBoost 0.5 acceptance matrix
 
-The 0.4 upgrade is a development preview. Local acceptance covers the cases listed in TESTING.md. Optional services require separate setup. The table distinguishes implementation from outstanding validation and extensions in the original master brief.
+Local acceptance covers the cases listed in TESTING.md. Optional services require separate setup. The table distinguishes implementation from outstanding validation and extensions in the original master brief.
 
 | Area | Included | Limits and next validation |
 | --- | --- | --- |
@@ -15,3 +15,6 @@ The 0.4 upgrade is a development preview. Local acceptance covers the cases list
 | Administration | User and engagement counts, storage and AI activity, reports, moderation and approval, categories, technologies, badges, flag controls, maintenance, announcements, brand label, cleanup and backup times | Counts reflect this database, not host-wide usage. Search and pagination, period comparisons, CSV export and bulk topic import are included. Custom role permissions and advanced reporting remain future work. |
 | AI and media | Optional Groq, Gemini and OpenRouter summaries and level explanations. ImgBB only for explicitly public images. Optional ClamAV file checks. | No live providers, external deletion workflow, paid services, price verification or custom inference endpoints. |
 | Operations | Migration, CI definition, local smoke test, encrypted archive and restore commands, hosting instructions | Verify actual MySQL, host persistence, mail, scanner, remote providers, backup retention and sustained load on isolated staging. Production deployment is separate. |
+| Site operations | Two encrypted archive modes, validation, restore logs, Google Drive integration, scheduling, local deletion and isolated recovery | Requires storage, keys and worker. No automatic live cutover or remote deletion. |
+| Outreach | Topic reminders, filtered opt-in sends, consent checks, delivery queue, branded messages | External delivery and inbox placement require live tests. |
+| Public site | Public information pages, reduced guest visibility, cookie choices, Turnstile inbox, timed sign-in, page promotions and cache controls | Review operator details and provider credentials. No third-party ad scripts or audience tracking. |

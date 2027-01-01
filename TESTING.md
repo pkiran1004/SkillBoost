@@ -5,10 +5,10 @@ Local verification on Node 24, Next.js 16, MariaDB 11.8.9 and headless Chromium.
 | Check | Result |
 | --- | --- |
 | npm run lint, npm run check | Passed |
-| npm test | 14 passed. Brevo request and failure handling, quiz generation, matching, document validation, expiry, text splitting, capacity, rest days, infeasible dates, rescheduling, intervals and task splitting |
+| npm test | 18 passed. Mocked Drive upload and download, Turnstile bounds, scoped purge, mail escaping, Brevo request and failure handling, quiz generation, matching, document validation, expiry, text splitting, capacity, rest days, infeasible dates, rescheduling, intervals and task splitting |
 | npm run db twice | Passed. Studio seed available |
 | npm run build and /api/health | Passed |
-| Playwright | 13 passed in the main suite plus one separate verification-enabled test. OTP expiry policy is configured in SQL. Tests exercise code reuse, throttling, replacement, reset, protected writes, Google profile completion with a fixture ticket, scanned English PDF extraction, learning, points, community controls, search, session revocation, download policy, mobile PDF conversion, category filters, authenticated downloads and revocation, admin code and disabled registration, social access and media revocation, desktop and mobile UI, group conflicts and practice |
+| Playwright | 15 passed in the main suite plus one separate verification-enabled test. OTP expiry policy is configured in SQL. Tests exercise code reuse, throttling, replacement, reset, protected writes, Google profile completion with a fixture ticket, scanned English PDF extraction, learning, points, community controls, search, session revocation, download policy, mobile PDF conversion, category filters, authenticated downloads and revocation, admin code and disabled registration, social access and media revocation, desktop and mobile UI, group conflicts and practice |
 | npm audit --omit=dev | Reported zero known vulnerabilities during the local run |
 
 ## Reproduce
@@ -40,3 +40,11 @@ Ran node scripts/smoke.mjs against the local production build with 20 requests a
 Restart the production build with a fresh disposable database after migration. Export DATABASE_URL in the test shell as well. Use the same loopback SMTP settings, leave BREVO_API_KEY empty, set REQUIRE_VERIFICATION=1 and TEST_VERIFIED=1 and set both Google variables to fixture values. Run `npx playwright test -g "verified registration"`. The test reads the loopback inbox and inserts a temporary test ticket directly in the disposable schema to exercise the profile form. Never enable this fixture on a deployed database.
 
 The Brevo unit tests mock fetch. These checks do not send mail to external recipients or use a real Google OAuth consent screen. Test both separately with staging credentials.
+
+## 0.5 release testing
+
+The primary suite uses a local SMTP sink and runs the worker for a selected opted-in recipient. It covers the owner dashboard, opting out, scheduling and cancelling a reminder, rejecting unsafe promotion URLs, cache revision, avatar selection, guest access, consent changes and public pages. Use a clean test environment with external mail, Cloudflare, scheduled backups and Drive credentials unset.
+
+Both database and full backups were restored into separate empty MariaDB schemas. Checks included a corrupted copy, a populated target, a media probe and byte comparison of the restored dependency lock file. A full runtime snapshot including installed dependencies and Next build output started on a second port and returned a successful /api/health response. Repeat with your actual engine, representative private files and the host's filesystem limits.
+
+Drive requests, Cloudflare responses and Brevo API delivery were mocked. Local verification does not certify the operator's DNS, OAuth grants, inbox delivery, retention policy or hosting configuration.

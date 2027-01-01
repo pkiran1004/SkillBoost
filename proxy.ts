@@ -9,7 +9,8 @@ export function proxy(request: NextRequest) {
     "form-action 'self'",
     "img-src 'self' blob: data: https://i.ibb.co",
     "worker-src 'self'",
-    "frame-src https://www.youtube-nocookie.com",
+    "frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
+    "connect-src 'self' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self' 'nonce-" +
       nonce +

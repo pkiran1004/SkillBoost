@@ -101,7 +101,11 @@ export async function cards(
         id +
         ")))) coauthor,c.id,c.owner,c.domain,c.tech,c.topic,c.kind,c.difficulty,c.title,c.body,c.audience,c.status,c.rev,c.alt,c.created,(c.media IS NOT NULL) hasMedia,IF(c.audience='public' AND c.status='live' AND u.private=0,c.externalUrl,NULL) externalUrl,IF(c.owner=" +
         id +
-        ",c.answer,'') answer,u.name,u.handle,m.liked,m.saved,m.learned,m.due,(SELECT count(*) FROM marks WHERE card=c.id AND liked=1) likes " +
+        ",c.answer,'') answer,u.name,u.handle," +
+        (me
+          ? "(SELECT portrait FROM member_options WHERE uid=c.owner) portrait,EXISTS(SELECT 1 FROM preferences WHERE uid=c.owner AND avatar IS NOT NULL) photo,"
+          : "") +
+        "m.liked,m.saved,m.learned,m.due,(SELECT count(*) FROM marks WHERE card=c.id AND liked=1) likes " +
         join +
         "LEFT JOIN marks m ON m.card=c.id AND m.uid=? WHERE " +
         filters.join(" AND ") +

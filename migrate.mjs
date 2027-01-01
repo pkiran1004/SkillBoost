@@ -54,6 +54,7 @@ try {
     for (const stmt of readFileSync("schema.sql", "utf8").split(";"))
       if (stmt.trim()) await q(stmt);
     await db.beginTransaction();
+    await q("INSERT IGNORE INTO site_options(id) VALUES(1)");
     await q("INSERT IGNORE INTO platform(id) VALUES(1)");
     await q(
       "INSERT IGNORE INTO flags VALUES ('maintenance',0),('messaging',0),('approval',0)",

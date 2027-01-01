@@ -39,3 +39,11 @@ In **Career planner**, paste your skills or load a resume PDF locally, paste the
 - Search finds people, subjects, documents, notes and plans. Public learners who opt in to matching are listed by field. Set your profile photo, cover, project highlights, skills and HTTPS portfolio under Privacy.
 - **Notifications** includes study reminders, comments, requests and device notices. Mutual followers can challenge one another. Both need to accept before weekly points are compared. When messaging is configured, the selected conversation refreshes every 20 seconds. Blocking prevents further exchanges. Review unrecognized sign-ins under Privacy and revoke other sessions.
 - Materials now includes Bookmarks and History. Opening, converting or downloading a document records a file access. Authors can disable reader access to file bytes while keeping the title listed, or add viewer watermarks to shared PDFs. The owner always retains access.
+
+## Profile, reminders and privacy
+
+Choose a default avatar during registration. Open Privacy to change it, upload a photo or edit the cover. Remove an uploaded photo to use your selected avatar. Guests see only public posts and public names and handles. Signed-in members can search for private creators. Approval is needed to see private profile details and follower posts.
+
+In Privacy, open Topic reminders by email. Pick a suggested topic or type your own, add an optional note and choose a future date and time on your device. Scheduled times are shown in your browser time zone. Cancel a queued reminder there. The announcements checkbox controls optional community mail separately from your own reminders and security codes.
+
+Use Help & privacy → Cookie settings to accept or reject optional storage. Essential-only mode keeps account access and local brand-independent functionality available. Contact us requires successful human verification. Never send a password or login code through that form.

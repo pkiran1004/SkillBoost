@@ -32,3 +32,7 @@ Run npm run db before starting the new build. See schema.sql for keys and indexe
 The topics table associates technology names with topics and prerequisite hints. The google_signup table stores a hashed ticket, subject, email and ten-minute expiry while a new Google user completes the profile. Successful completion consumes the ticket. The identities table links a Google subject to one user. Google-only users have a null password digest until they complete recovery.
 
 The sessions table also holds short-lived digests for verify, reset, second and otp. Only login rows authenticate requests. Run node migrate.mjs clean regularly to remove expired records.
+
+## 0.5 migration
+
+member_options holds avatar and announcement consent. delivery_queue stores per-user reminders and broadcast state. site_options contains the prompt, cache revision, backup schedule and worker heartbeat. promotions stores time-bounded sponsored content. inquiries stores submitted contact messages. backup_jobs tracks operations with unique daily schedule slots. All six tables are additive. Run npm run db on upgrades and preserve the existing media directory.

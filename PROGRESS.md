@@ -21,3 +21,7 @@ The learning, community and operations upgrades passed local checks in TESTING.m
 ## 0.4 development preview
 
 Implemented branded Brevo messages, OTP and Google onboarding, English OCR for scanned pages, administration reports and topic imports. Verify real Google and Brevo accounts, MySQL 8.4 and the actual hosting environment before rollout. See TESTING.md for the two local test modes.
+
+## 0.5
+
+Site controls, reminders, backup modes, Drive transfer and isolated recovery are implemented. Deployment acceptance depends on the connected host, stable protected storage, working cron, live mail and OAuth, Cloudflare configuration and a tested recovery path. See HOSTINGER_DEPLOYMENT.md.

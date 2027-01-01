@@ -58,7 +58,8 @@ export async function social(db: DB, a: string, b: any, id: number) {
       "%";
     return {
       people: await q(
-        "SELECT id,name,handle,private FROM users u WHERE disabled=0 AND (handle LIKE ? OR name LIKE ? OR (private=0 AND interests LIKE ?)) AND NOT EXISTS(SELECT 1 FROM links WHERE state='blocked' AND ((src=? AND dst=u.id) OR (dst=? AND src=u.id))) LIMIT 40",
+        "SELECT id,name,handle,private FROM users u WHERE disabled=0 AND (?<>0 OR private=0) AND (handle LIKE ? OR name LIKE ? OR (private=0 AND interests LIKE ?)) AND NOT EXISTS(SELECT 1 FROM links WHERE state='blocked' AND ((src=? AND dst=u.id) OR (dst=? AND src=u.id))) LIMIT 40",
+        id,
         s,
         s,
         s,
@@ -142,6 +143,18 @@ export async function social(db: DB, a: string, b: any, id: number) {
   check(!edges.some((e: any) => e.state === "blocked"));
   const state = edges.find((e: any) => e.src === id)?.state || "";
   if (a === "creator") {
+    if (!id) {
+      check(!u.private, "Sign in to find private profiles", 401);
+      return {
+        creator: {
+          id: u.id,
+          name: u.name,
+          handle: u.handle,
+          private: false,
+          preview: true,
+        },
+      };
+    }
     if (id !== u.id && u.private && state !== "accepted")
       return {
         creator: {

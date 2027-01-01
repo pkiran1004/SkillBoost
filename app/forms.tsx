@@ -13,7 +13,13 @@ const date = (offset = 0) => {
 export function Account({ ctx }: { ctx: Row }) {
   const { me, act, flags, domains } = ctx;
   const [action, change] = useState(
-    me ? "profile" : ctx.pendingGoogle ? "googleRegister" : "login",
+    me
+      ? "profile"
+      : ctx.pendingGoogle
+        ? "googleRegister"
+        : ctx.register && flags.registration
+          ? "register"
+          : "login",
   );
   const [sending, send] = useState(false);
   const [resetting, reset] = useState(false);
@@ -26,6 +32,7 @@ export function Account({ ctx }: { ctx: Row }) {
     domain: me?.domain || domains.find((x: Row) => x.active)?.id,
     category: me?.category || categories[0],
     private: me ? !!me.private : true,
+    portrait: "person",
   });
   const details = ["profile", "register", "googleRegister"].includes(action);
   const field = (label: string, k: string, props = {}) => (
@@ -141,6 +148,15 @@ export function Account({ ctx }: { ctx: Row }) {
           {!me &&
             field("Username", "handle", { pattern: "[a-zA-Z0-9_]{3,32}" })}
           {field("Display name", "name")}
+          {!me &&
+            field("Default avatar", "portrait", {
+              options: [
+                { id: "person", name: "🧑 Neutral" },
+                { id: "man", name: "👨 Male" },
+                { id: "woman", name: "👩 Female" },
+                { id: "initials", name: "Initial" },
+              ],
+            })}
           {field("Profile category", "category", { options: categories })}
           {field("Primary field", "domain", {
             options: domains.filter((x: Row) => x.active),
@@ -158,10 +174,20 @@ export function Account({ ctx }: { ctx: Row }) {
           {!me && (
             <>
               <p>
-                Post only material you may share. Your name and handle are
-                searchable. We store your email for account access and your work
-                for learning. You control post audiences and may export or
-                delete your account in Settings.
+                Post only material you may share. Members can search for your
+                name and handle. Public posts and their authors are visible to
+                guests. We store your email for account access and your work for
+                learning. You control post audiences and may export or delete
+                your account in Settings.
+              </p>
+              <p className="legal">
+                <a href="/terms" target="_blank" rel="noopener">
+                  Terms and conditions
+                </a>{" "}
+                ·{" "}
+                <a href="/privacy-policy" target="_blank" rel="noopener">
+                  Privacy policy
+                </a>
               </p>
               <label>
                 <input
@@ -169,7 +195,7 @@ export function Account({ ctx }: { ctx: Row }) {
                   required
                   onChange={(e) => set({ ...d, consent: e.target.checked })}
                 />{" "}
-                I accept these terms and privacy conditions.
+                I accept the terms and have read the privacy policy.
               </label>
             </>
           )}

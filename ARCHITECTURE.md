@@ -22,3 +22,7 @@ Plans use local ISO calendar dates and integer minutes, splitting tasks across a
 ## Study and community tools
 
 The browser renders PDF pages and extracts text for selected study actions. Resume matching runs locally. Saving a quiz or roadmap persists selected learning data. The API handles scoring, access checks and collaboration. Background backup execution relies on an external scheduler. See HOSTINGER_DEPLOYMENT.md for recovery.
+
+## Background operations
+
+The HTTP API authorizes and records work. A separate scheduled Node worker takes a database lock, delivers eligible queued notifications and processes one archive operation. Files remain in private operator-controlled storage. Drive transfers use an independent OAuth grant. Recovery always targets an empty schema and, for full archives, an empty protected directory. The web process never executes a submitted shell command or accepts an arbitrary storage path. See HOSTINGER_DEPLOYMENT.md.

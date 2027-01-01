@@ -1,3 +1,4 @@
+import { publicSite, operations } from "../../lib/operations";
 import { learning } from "../../lib/learning";
 import { community } from "../../lib/community";
 import { settings } from "../../lib/settings";
@@ -41,9 +42,15 @@ export async function POST(req: NextRequest) {
       "code",
     ].includes(a);
     if (
-      ["register", "login", "reset", "otp", "googleRegister", "code"].includes(
-        a,
-      ) &&
+      [
+        "register",
+        "login",
+        "reset",
+        "otp",
+        "googleRegister",
+        "code",
+        "contact",
+      ].includes(a) &&
       process.env.TRUSTED_CLIENT_IP_HEADER
     ) {
       const address = req.headers.get(process.env.TRUSTED_CLIENT_IP_HEADER);
@@ -90,7 +97,10 @@ export async function POST(req: NextRequest) {
     const flags = Object.fromEntries(
       (await q("SELECT * FROM flags")).map((r: any) => [r.name, !!r.enabled]),
     );
-    if (!authAction && !["init", "feed", "people", "creator"].includes(a))
+    if (
+      !authAction &&
+      !["init", "contact", "feed", "people", "creator"].includes(a)
+    )
       check(id, "Sign in first", 401);
     if (flags.maintenance && !["init", "login", "code", "logout"].includes(a))
       check(
@@ -131,7 +141,10 @@ export async function POST(req: NextRequest) {
     if (a === "init")
       data = {
         me: me || null,
-        site: await one("SELECT * FROM platform WHERE id=1"),
+        site: {
+          ...(await one("SELECT brand,announcement FROM platform WHERE id=1")),
+          ...(await publicSite(db, id)),
+        },
         pendingGoogle:
           !id && req.cookies.has("sbJoin")
             ? !!(await one(
@@ -155,6 +168,29 @@ export async function POST(req: NextRequest) {
         flags,
         domains: await q("SELECT * FROM domains ORDER BY name"),
       };
+    else if (
+      [
+        "contact",
+        "memberOptions",
+        "remind",
+        "cancelReminder",
+        "console",
+        "recipients",
+        "broadcast",
+        "cancelDelivery",
+        "closeInquiry",
+        "deleteInquiry",
+        "promotion",
+        "togglePromotion",
+        "deletePromotion",
+        "promptSettings",
+        "purgeCache",
+        "backupSchedule",
+        "backupJob",
+        "cancelJob",
+      ].includes(a)
+    )
+      data = await operations(db, a, b, me);
     else if (
       [
         "dashboard",

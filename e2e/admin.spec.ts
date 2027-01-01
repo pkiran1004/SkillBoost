@@ -2,9 +2,11 @@ import { test, expect } from "@playwright/test";
 import mysql from "mysql2/promise";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
-import { execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { execFile, execFileSync } from "node:child_process";
 test("privileged login requires a second code and flags reject writes", async ({
   request,
+  page,
 }) => {
   test.skip(!process.env.TEST_SMTP, "Requires dedicated local SMTP sink");
   const { server, read, clear } = await mailbox();
@@ -39,6 +41,109 @@ test("privileged login requires a second code and flags reject writes", async ({
     expect((await send("code", { code, challengeId })).status()).toBe(200);
     expect((await send("admin")).status()).toBe(200);
     expect((await send("ops")).status()).toBe(200);
+    expect((await send("console")).status()).toBe(200);
+    await page.context().addCookies((await request.storageState()).cookies);
+    await page.goto("/admin");
+    await page.getByText("Backups and restoration", { exact: true }).click();
+    await expect(
+      page.getByText("Back up full site", { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByText("Sign-in prompt and promotions", { exact: true })
+      .click();
+    await expect(
+      page.getByText("Schedule promotion", { exact: true }),
+    ).toBeVisible();
+    await page.goto("about:blank");
+
+    const { me } = await (await send("init")).json();
+    expect(
+      (
+        await send("memberOptions", { portrait: "woman", mailOpt: true })
+      ).status(),
+    ).toBe(200);
+    const audience = await (
+      await send("recipients", {
+        category: "Student",
+        domain: 1,
+        search: "owner",
+      })
+    ).json();
+    expect(audience.rows[0].id).toBe(me.id);
+    expect(
+      (
+        await send("broadcast", {
+          ids: [me.id],
+          title: "Weekly session",
+          body: "Join us",
+        })
+      ).status(),
+    ).toBe(200);
+    clear();
+    await promisify(execFile)(process.execPath, ["scripts/worker.mjs"]);
+    expect(read()).toContain("Weekly session");
+    expect((await (await send("console")).json()).deliveries[0].state).toBe(
+      "sent",
+    );
+    expect(
+      (
+        await send("memberOptions", { portrait: "woman", mailOpt: false })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (
+        await send("broadcast", {
+          ids: [me.id],
+          title: "Weekly session",
+          body: "Join us",
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await send("remind", {
+          title: "Docker",
+          when: new Date(Date.now() + 3600000).toISOString(),
+        })
+      ).status(),
+    ).toBe(200);
+    const settings = await (await send("settings")).json();
+    expect(settings.portrait).toBe("woman");
+    expect(
+      (await send("cancelReminder", { id: settings.reminders[0].id })).status(),
+    ).toBe(200);
+    const promo = {
+      title: "Test",
+      body: "Check dates",
+      placement: "banner",
+      routeName: "home",
+      audience: "members",
+      starts: new Date(Date.now() - 60000).toISOString(),
+      ends: new Date(Date.now() + 3600000).toISOString(),
+    };
+    expect(
+      (
+        await send("promotion", { ...promo, url: "javascript:alert(1)" })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await send("promotion", { ...promo, url: "https://example.org/" })
+      ).status(),
+    ).toBe(200);
+    const init = await (await send("init")).json();
+    expect(init.site.promos[0].title).toBe("Test");
+    expect(
+      (await send("deletePromotion", { id: init.site.promos[0].id })).status(),
+    ).toBe(200);
+    expect((await send("purgeCache", { cloud: false })).status()).toBe(200);
+    expect((await send("promptSettings", { seconds: 12 })).status()).toBe(200);
+    expect(
+      (
+        await send("backupSchedule", { hour: -1, day: -1, sync: false })
+      ).status(),
+    ).toBe(200);
+
     if (process.env.SB_DATA_KEY)
       expect((await send("flag", { name: "messaging" })).status()).toBe(200);
     await send("flag", { name: "maintenance" });

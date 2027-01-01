@@ -10,7 +10,11 @@ export async function extraProfile({ one }: DB, id: number) {
     "SELECT about,badge,avatar IS NOT NULL photo,cover IS NOT NULL banner FROM preferences WHERE uid=?",
     id,
   );
-  return { ...p, about: parse(p?.about) || {} };
+  return {
+    ...p,
+    ...(await one("SELECT portrait FROM member_options WHERE uid=?", id)),
+    about: parse(p?.about) || {},
+  };
 }
 export async function settings(
   db: DB,
@@ -29,6 +33,11 @@ export async function settings(
         "SELECT mfa,ranked,matchable FROM preferences WHERE uid=?",
         id,
       )),
+      ...(await one("SELECT mailOpt FROM member_options WHERE uid=?", id)),
+      reminders: await q(
+        "SELECT id,title,due,state FROM delivery_queue WHERE kind='reminder' AND uid=? ORDER BY (state='queued') DESC,due DESC LIMIT 50",
+        id,
+      ),
       linked: !!(await one("SELECT uid FROM identities WHERE uid=?", id)),
       devices: await q(
         "SELECT d.id,d.label,d.created,s.expires,(s.token=?) currentDevice FROM sessions s LEFT JOIN devices d ON d.credential=s.token WHERE uid=? AND purpose='login' AND expires>NOW() ORDER BY d.created DESC",

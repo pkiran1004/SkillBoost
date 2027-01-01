@@ -1,6 +1,6 @@
 {
   "name": "skillboost",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
@@ -14,7 +14,12 @@
     "postinstall": "node scripts/pdf-worker.mjs",
     "backup": "node scripts/backup.mjs create",
     "restore": "node scripts/backup.mjs restore",
-    "verify-backup": "node scripts/backup.mjs verify"
+    "verify-backup": "node scripts/backup.mjs verify",
+    "worker": "node scripts/worker.mjs",
+    "backup:db": "node scripts/backup.mjs db",
+    "backup:full": "node scripts/backup.mjs full",
+    "prestart": "node migrate.mjs",
+    "drive:connect": "node scripts/connect-drive.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",

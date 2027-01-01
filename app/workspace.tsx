@@ -33,6 +33,9 @@ import { motion } from "motion/react";
 import { api, Row, Card, Interview, notice } from "./shared";
 import { Materials } from "./materials";
 import { Groups } from "./groups";
+import { Portrait } from "./shared";
+import { SiteTools, InfoPage, Promotions, useConsent } from "./site";
+import { ControlRoom } from "./controls";
 import { Account, Editor, Plans } from "./forms";
 import { progress } from "../lib/planner";
 import { Learning, Career } from "./study";
@@ -111,15 +114,14 @@ export default function Workspace() {
       say(
         "Google unavailable. Sign in with your password and link Google in Privacy.",
       );
-    theme(localStorage.theme === "dark");
+    theme(localStorage.sbChoice === "all" && localStorage.theme === "dark");
     const pop = () => go(location.pathname, false),
       toast = (e: any) => say(e.detail),
       focus = () => bump((n) => n + 1);
     window.addEventListener("popstate", pop);
     window.addEventListener("notice", toast);
     window.addEventListener("focus", focus);
-    if ("serviceWorker" in navigator)
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+
     return () => {
       window.removeEventListener("popstate", pop);
       window.removeEventListener("notice", toast);
@@ -151,8 +153,20 @@ export default function Workspace() {
         if (ticket === seq.current) put(base);
         return;
       }
+      if (!user && !["", "people", "explore", "u", "post"].includes(page)) {
+        if (ticket === seq.current) put(base);
+        return;
+      }
       if (page === "u")
-        extra.creator = (await api("creator", { handle: slug })).creator;
+        extra.creator = (
+          await api("creator", { handle: slug }).catch(() => ({
+            creator: {
+              locked: true,
+              handle: slug,
+              name: "Profile unavailable",
+            },
+          }))
+        ).creator;
       if (user) get("plans");
       if (page === "groups" && user) {
         get("groups");
@@ -277,7 +291,11 @@ export default function Workspace() {
     start(c);
     go("/create");
   }
+  const consent = useConsent(data.site?.cacheRevision);
   const ctx: Row = {
+    ...consent,
+    register: page === "register",
+    page,
     ...data,
     adminQuery,
     queryAdmin,
@@ -334,7 +352,8 @@ export default function Workspace() {
               {label}
             </button>
           ))}
-          {flags.posts && (
+          <SiteTools c={ctx} />
+          {me && flags.posts && (
             <button className="primary" onClick={() => go("/new")}>
               <Plus />
               Create
@@ -379,7 +398,7 @@ export default function Workspace() {
               aria-label="Theme"
               onClick={() => {
                 theme(!dark);
-                localStorage.theme = dark ? "light" : "dark";
+                if (ctx.optional) localStorage.theme = dark ? "light" : "dark";
               }}
             >
               {dark ? <Sun /> : <Moon />}
@@ -391,6 +410,7 @@ export default function Workspace() {
               {me ? "@" + me.handle : "Sign in"}
             </button>
           </header>
+          <Promotions c={ctx} key={path + String(me?.id)} />
           {data.site?.brand && data.site.brand !== "SkillBoost" && (
             <strong>{data.site.brand}</strong>
           )}
@@ -404,7 +424,15 @@ export default function Workspace() {
               initial={{ opacity: 0.5, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
             >
-              {!data.flags ? (
+              {[
+                "about",
+                "terms",
+                "privacy-policy",
+                "contact",
+                "cookies",
+              ].includes(page) ? (
+                <InfoPage c={ctx} key={page} />
+              ) : !data.flags ? (
                 busy ? (
                   <div className="skeleton" />
                 ) : (
@@ -509,13 +537,7 @@ export default function Workspace() {
                                 src={"/api/media?photo=cover&id=" + creator.id}
                               />
                             ) : null}
-                            {creator.photo ? (
-                              <img
-                                className="portrait"
-                                alt={creator.name}
-                                src={"/api/media?photo=avatar&id=" + creator.id}
-                              />
-                            ) : null}
+                            <Portrait user={creator} large />
                             {creator.bio} {creator.interests}
                           </p>
                           {creator.about && (
@@ -537,8 +559,12 @@ export default function Workspace() {
                             </div>
                           )}
                           <strong>
-                            {creator.followers} followers · {creator.following}{" "}
-                            following
+                            {creator.preview
+                              ? "Sign in to see the full profile"
+                              : creator.followers + " followers"}{" "}
+                            {creator.preview
+                              ? ""
+                              : " · " + creator.following + " following"}
                           </strong>
                         </>
                       )}
@@ -730,6 +756,7 @@ export default function Workspace() {
                   )}
                   {page === "admin" && data.metrics && (
                     <>
+                      {me?.role !== "moderator" && <ControlRoom c={ctx} />}
                       <Operations ctx={ctx} />
                       <Admin ctx={ctx} />
                     </>

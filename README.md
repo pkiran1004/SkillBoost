@@ -4,15 +4,31 @@
 
 A social learning workspace for turning notes into lessons, practising interview answers and planning study sessions around a deadline.
 
-**0.4 · Development preview** · [Setup](SETUP.md) · [Authentication](SETUP.md#email-and-google) · [Feature matrix](FEATURE_MATRIX.md) · [Testing](TESTING.md)
+**0.5 · [Hostinger release checklist](HOSTINGER_DEPLOYMENT.md)** · [Setup](SETUP.md) · [Authentication](SETUP.md#email-and-google) · [Feature matrix](FEATURE_MATRIX.md) · [Testing](TESTING.md)
 
 ![Desktop feed with a Docker lesson](docs/home.png)
+
+## Start here for a connected Hostinger deployment
+
+Use Node 24, npm ci, npm run build and npm start. Configure the server environment and run the [scheduled worker](HOSTINGER_DEPLOYMENT.md#2-configure-scheduled-work). Without that worker, reminders, broadcasts and dashboard backup jobs stay queued. The web process handles login codes directly. Confirm the deployment commit in hPanel and check /api/health.
+
+| Control | Where to find it | What it does |
+| --- | --- | --- |
+| Profile | Create account → Default avatar, then Privacy | Choose a male, female, neutral or initial avatar. Upload or remove a photo and cover. Manage your portfolio and account visibility. |
+| Email | Privacy → Topic reminders | Schedule individual study reminders in local time. Opt into or unsubscribe from announcements separately. |
+| Campaigns | Admin → Site controls | Search eligible members by name, category and field. Select recipients, confirm a batch and review delivery state. |
+| Promotions | Admin → Sign-in prompt and promotions | Set the guest prompt delay or disable it. Schedule labeled banners and popups by page, audience and time. |
+| Privacy and support | Help & privacy | About, terms, privacy policy, optional storage choices and a Turnstile-protected contact inbox. |
+| Cache | Admin → Cache management | Refresh brand assets and optionally purge this site's public Cloudflare URLs. |
+| Recovery | Super administrator → Backups and restoration | Schedule database or full-site snapshots, sync to Google Drive, verify, restore to a clean target, inspect logs and delete local copies. |
+
+**Recovery scope** — Full backups include the deployed application, build output, installed dependencies, database and protected files by default. Keep secrets, encryption keys, external assets and hosting configuration separately. See [backup scope and Drive authorization](HOSTINGER_DEPLOYMENT.md#3-backups-and-google-drive) and [recovery steps](HOSTINGER_DEPLOYMENT.md#4-recovery-without-an-in-place-overwrite).
 
 ## Who can do what?
 
 | Access | Available actions |
 | --- | --- |
-| Guest | Read public posts, explore categories and find public profile information. Opening a protected workspace prompts sign-in. |
+| Guest | Read public posts, explore categories and see public names and handles. Opening a protected workspace prompts sign-in. |
 | Signed-in learner | Create notes, publish cards, follow people, comment, vote, upload documents, practise interviews and build a study plan. Feature switches and audience rules still apply. |
 | Approved follower | Read followers-only posts and eligible shared materials until access is removed. A private profile requires approval. |
 | Moderator, administrator and owner | Review public posts and reports. Administrators manage categories and switches. Only the owner role can assign roles. See [Admin](ADMIN_GUIDE.md). |
@@ -74,7 +90,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000) and check [health](http://localhost:3000/api/health). Windows Command Prompt users can run `copy .env.example .env`. Keep credentials out of Git.
 
-**Upgrading from 0.3** — Back up the database and media. Keep the original keys and directory. Run `npm ci`, `npm run db`, `npm run check`, `npm test` and `npm run build`, then restart. The migration adds topic metadata and temporary Google registration tickets. Request fresh codes after upgrading. Run [browser tests](TESTING.md) only against a disposable database.
+**Upgrading from 0.3 or 0.4** — Back up the database and media. Keep the original keys and directory. Run `npm ci`, `npm run db`, `npm run check`, `npm test` and `npm run build`, then restart. The migration adds member preferences, queue tables, contact messages, promotions and backup job history. Request fresh codes after upgrading. Run [browser tests](TESTING.md) only against a disposable database.
 
 ## Guides
 
