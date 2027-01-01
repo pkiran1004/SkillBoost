@@ -10,13 +10,13 @@ POST /api expects application/json, an Origin matching APP_URL, and the HTTP-onl
 
 | Actions | Payload and result |
 | --- | --- |
-| init, register, login, code, reset, logout | init returns me, domains and flags. Signup needs email, password, handle, name, category, domain, private and consent. Use code with the emailed token and a new password for reset. |
+| init, register, googleRegister, login, otp, code, reset, logout | init returns me, domains and flags. Signup needs email, password, handle, name, category, domain, private and consent. Use otp or reset with email. For any challenge, submit code with challengeId and a six-digit code string. Include password only for reset. googleRegister uses the profile fields and consent plus an HTTP-only sbJoin ticket instead of email and password. |
 | creator, people, profile, inbox | handle or search. Profile changes require the full editable profile and confirm when becoming private. |
 | follow, cancel, approve, remove, block, unblock | handle identifies the other user |
 | feed | mode or id. Optional domain, search, difficulty, kind, before. Use next as the next cursor. |
 | write | title, body, kind, tech, domain, difficulty, audience, status. Updates require id and rev. Optional WebP data URI, alt and external opt-in. |
 | history, delete, liked, saved, learned, review, comments, comment, report, attempt | card id plus success, body or response as applicable |
-| plans, plan, task, reschedule, invite, revoke | Plan requires title, topics, start, deadline, weekday, weekend, level and interview. Mutations require id, rev and task index, dates or handle. |
+| plans, plan, task, reschedule, invite, removeEditor | Plan requires title, topics, start, deadline, weekday, weekend, level and interview. Mutations require id, rev and task index, dates or handle. |
 | groups, group, workspace, member, kick, document, removeDoc | name and goal for creation. Use gid for membership and notes, plus handle or title, body, id and rev as needed. |
 | summary | provider, consent and body. Returns summary and source. |
 | admin, flag, moderate, role, suspend, domain, toggleDomain | Privileged account required. Specify target id or name and role where appropriate. |
@@ -49,4 +49,20 @@ Use the same authenticated JSON envelope as existing actions. See app/api/route.
 | settings | preferences, settings, revoke, photo, slide, mfa, disconnect, ops, resolve, platform, verifyBadge, tech, toggleTech |
 | materials | bookmarkFile, editMaterial, download |
 
-GET /api/google starts linked sign-in and handles callbacks when configured. Avoid recording callback parameters in access logs.
+GET /api/google starts Google registration, linking or sign-in and handles callbacks when configured. Avoid recording callback parameters in access logs.
+
+## 0.4 examples
+
+Send each request to POST /api with the exact configured Origin. The first response includes a challengeId even for an ineligible passwordless request. Keep the identifier in the requesting tab. Preserve leading zeros in the code.
+
+~~~json
+{"a":"otp","email":"learner@example.org"}
+~~~
+
+~~~json
+{"a":"code","challengeId":"replace-with-returned-id","code":"012345"}
+~~~
+
+A successful sign-in sets the sb cookie. Recovering a password clears sessions and requires a new login. A protected write without a session returns 401. Invalid or used codes return 403, throttled attempts return 429 and delivery failures return 503.
+
+Admin accepts page (zero-based), search and days (7, 30 or 90). The bulkTopics action accepts a domain ID and entries containing tech, topic and prerequisite strings. Send an empty string for no prerequisite.

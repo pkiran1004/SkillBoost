@@ -191,3 +191,45 @@ test("public documents require sign-in and become restricted permanently on priv
   expect((await api(reader, "download", { uuid })).status()).toBe(404);
   await api(owner, "erase", { confirm: "publicfiles" });
 });
+test("English image-only PDF converts to editable cards without an external OCR service", async ({
+  page,
+  context,
+}) => {
+  await user(context, "scannedpages");
+  const pdf = await PDFDocument.create();
+  const data = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1000;
+    c.height = 400;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "white";
+    g.fillRect(0, 0, 1000, 400);
+    g.fillStyle = "black";
+    g.font = "52px sans-serif";
+    g.fillText("Docker containers run applications", 40, 200);
+    return c.toDataURL();
+  });
+  const img = await pdf.embedPng(data);
+  pdf.addPage([500, 200]).drawImage(img, { width: 500, height: 200 });
+  await page.goto("/materials");
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Category", exact: true })
+    .selectOption("1");
+  await page
+    .getByLabel("Study file")
+    .setInputFiles({
+      name: "Scan.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(await pdf.save()),
+    });
+  await page.getByLabel("Subject or technology").fill("Docker");
+  await page.getByLabel("Convert to cards after upload").check();
+  await page.getByText("Upload and review pages").click();
+  await page.getByLabel(/English OCR/).check();
+  await page.getByText("Preview cards").click();
+  await expect(page.getByLabel("Card text 1")).toHaveValue(
+    /Docker containers/i,
+    { timeout: 20000 },
+  );
+});

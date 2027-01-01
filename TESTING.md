@@ -4,11 +4,11 @@ Local verification on Node 24, Next.js 16, MariaDB 11.8.9 and headless Chromium.
 
 | Check | Result |
 | --- | --- |
-| npm ci, npm run lint, npm run check | Passed |
-| npm test | 12 passed. Quiz generation, matching, document validation, expiry, text splitting, capacity, rest days, infeasible dates, rescheduling, intervals and task splitting |
+| npm run lint, npm run check | Passed |
+| npm test | 14 passed. Brevo request and failure handling, quiz generation, matching, document validation, expiry, text splitting, capacity, rest days, infeasible dates, rescheduling, intervals and task splitting |
 | npm run db twice | Passed. Studio seed available |
 | npm run build and /api/health | Passed |
-| Playwright | 11 passed. Learning, points, community controls, search, session revocation, download policy, mobile PDF conversion, category filters, authenticated downloads and revocation, admin code and disabled registration, social access and media revocation, desktop and mobile UI, group conflicts and practice |
+| Playwright | 13 passed in the main suite plus one separate verification-enabled test. OTP expiry policy is configured in SQL. Tests exercise code reuse, throttling, replacement, reset, protected writes, Google profile completion with a fixture ticket, scanned English PDF extraction, learning, points, community controls, search, session revocation, download policy, mobile PDF conversion, category filters, authenticated downloads and revocation, admin code and disabled registration, social access and media revocation, desktop and mobile UI, group conflicts and practice |
 | npm audit --omit=dev | Reported zero known vulnerabilities during the local run |
 
 ## Reproduce
@@ -34,3 +34,9 @@ The suite uses API requests for many social transitions and browser checks for l
 ## Local operations checks
 
 Ran node scripts/smoke.mjs against the local production build with 20 requests at concurrency two. Median latency was 9 ms and p95 was 104 ms. This small run checks responsiveness only. Also created and verified an encrypted archive and restored seeded data into a separate empty MariaDB database. Repeat with representative media and check sample downloads on staging.
+
+## Verification-enabled browser run
+
+Restart the production build with a fresh disposable database after migration. Export DATABASE_URL in the test shell as well. Use the same loopback SMTP settings, leave BREVO_API_KEY empty, set REQUIRE_VERIFICATION=1 and TEST_VERIFIED=1 and set both Google variables to fixture values. Run `npx playwright test -g "verified registration"`. The test reads the loopback inbox and inserts a temporary test ticket directly in the disposable schema to exercise the profile form. Never enable this fixture on a deployed database.
+
+The Brevo unit tests mock fetch. These checks do not send mail to external recipients or use a real Google OAuth consent screen. Test both separately with staging credentials.

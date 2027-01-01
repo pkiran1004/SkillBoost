@@ -23,3 +23,9 @@ Set CLAMSCAN_PATH to a trusted scanner with current definitions to reject upload
 Messaging uses server-side AES-GCM. The server can decrypt messages. Database backups require a separate key. Restrict access to host secrets, database, logs, media and copies. Preserve keys separately during recovery. Other content can remain readable to database operators.
 
 Email codes depend on mailbox security. New browser alerts rely on client headers and can miss a device. Review active sessions and revoke unfamiliar ones. Configure HTTPS, verified mail and the exact Google redirect URI before testing linked sign-in.
+
+## Email and Google safeguards
+
+Codes are six digits, single use, tied to a random challenge and valid for ten minutes. The API accepts five submissions per challenge and up to three requests per address per ten-minute window for each of recovery and passwordless login. Configure an edge IP limit and provider quota monitoring before public access. Keep the trusted proxy header unset unless the proxy overwrites it. Use test-only mail and database credentials for automated tests.
+
+A Google callback validates state, browser cookie, ID token, nonce and verified email. Existing accounts must link deliberately. A pending registration ticket cannot authorize posting. Restrict logs for request bodies, cookies and OAuth query strings. Protect the sender mailbox and monitor account recovery requests.

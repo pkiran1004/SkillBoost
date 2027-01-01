@@ -17,3 +17,7 @@ Added category-based document management, member-only file sharing, protected do
 ## 0.3 development preview
 
 The learning, community and operations upgrades passed local checks in TESTING.md. Review FEATURE_MATRIX.md before rollout. Next validate provider callbacks, delivery, antivirus signatures, backup scheduling and host limits on isolated staging.
+
+## 0.4 development preview
+
+Implemented branded Brevo messages, OTP and Google onboarding, English OCR for scanned pages, administration reports and topic imports. Verify real Google and Brevo accounts, MySQL 8.4 and the actual hosting environment before rollout. See TESTING.md for the two local test modes.

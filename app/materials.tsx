@@ -44,6 +44,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
     [file, pick] = useState<File>(),
     [error, fail] = useState(""),
     [busy, status] = useState("");
+  const [ocr, scan] = useState(false);
   const [cards, drafts] = useState<Draft[]>([]),
     [skip, skipped] = useState<number[]>([]),
     [range, pages] = useState([1, 10]);
@@ -60,6 +61,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
     pick(undefined);
     drafts([]);
     skipped([]);
+    scan(false);
     pages([1, 10]);
     window.scrollTo(0, 0);
   }
@@ -555,7 +557,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
             <>
               <p>
                 Extract text in your browser. Review each excerpt before saving
-                private notes. Images and scanned pages need OCR.
+                private notes. Check names and numbers carefully after OCR.
               </p>
               {d.extension === "pdf" && (
                 <div className="grid2">
@@ -579,6 +581,17 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
                   ))}
                 </div>
               )}
+              {d.extension === "pdf" && (
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={ocr}
+                    onChange={(e) => scan(e.target.checked)}
+                  />
+                  Read scanned pages with English OCR on this device (up to 10
+                  pages per batch)
+                </label>
+              )}
               <button
                 disabled={!!busy}
                 className="primary"
@@ -591,6 +604,8 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
                       range[1] > 200
                     )
                       throw Error("Enter a valid page range from 1 to 200.");
+                    if (ocr && range[1] - range[0] >= 10)
+                      throw Error("Choose up to 10 pages per OCR batch.");
                     const r = await extract(
                       await (await download(d)).arrayBuffer(),
                       d.extension,
@@ -598,6 +613,7 @@ export function Materials({ ctx, uuid }: { ctx: Row; uuid?: string }) {
                       range[0],
                       range[1],
                       status,
+                      ocr,
                     );
                     drafts(r.cards);
                     skipped(r.skipped);

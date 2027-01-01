@@ -1,3 +1,7 @@
+# 0.4.0 · Account access and study tools
+
+Added six-digit verification, passwordless learner login, branded Brevo and SMTP delivery, and consent-based Google registration. Added local English OCR for image-only PDF pages, admin trends and CSV export, searchable moderation lists and bulk topic import. Separated study-plan editor removal from device revocation. Run the migration and request fresh codes after upgrading.
+
 # 0.3.0 · Learning and community
 
 Added study sessions, recall quizzes, weekly challenges, career planning, interview practice, document preview and study tools. Expanded discovery, profiles, collaboration, notifications and moderation. Added learner sign-in options, device management, optional scanning, encrypted message storage and backup commands. See FEATURE_MATRIX.md for scope and SETUP.md for migration.

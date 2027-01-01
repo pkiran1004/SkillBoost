@@ -12,14 +12,22 @@ const date = (offset = 0) => {
 };
 export function Account({ ctx }: { ctx: Row }) {
   const { me, act, flags, domains } = ctx;
-  const [action, change] = useState(me ? "profile" : "login");
+  const [action, change] = useState(
+    me ? "profile" : ctx.pendingGoogle ? "googleRegister" : "login",
+  );
+  const [sending, send] = useState(false);
+  const [resetting, reset] = useState(false);
+  function switchTo(next: string) {
+    set({ ...d, password: "", code: "", challengeId: "", consent: false });
+    change(next);
+  }
   const [d, set] = useState<Row>({
     ...me,
     domain: me?.domain || domains.find((x: Row) => x.active)?.id,
     category: me?.category || categories[0],
     private: me ? !!me.private : true,
   });
-  const details = ["profile", "register"].includes(action);
+  const details = ["profile", "register", "googleRegister"].includes(action);
   const field = (label: string, k: string, props = {}) => (
     <Field {...{ label, k, d, set }} required {...props} />
   );
@@ -36,17 +44,22 @@ export function Account({ ctx }: { ctx: Row }) {
           )
         )
           return;
+        if (sending) return;
+        send(true);
         const r = await act(action, {
           ...d,
           confirm: !!confirmPrivate,
           domain: Number(d.domain),
         });
+        send(false);
         if (r?.challenge) {
+          reset(action === "reset");
+          set({ ...d, password: "", challengeId: r.challengeId, code: "" });
           change("code");
           notice("Check your email for a code.");
         }
         if (r?.message) {
-          change("login");
+          switchTo("login");
           notice(r.message);
         }
       }}
@@ -56,13 +69,15 @@ export function Account({ ctx }: { ctx: Row }) {
           {
             profile: "Edit profile",
             login: "Welcome back",
+            otp: "Sign in by email",
+            googleRegister: "Complete your Google profile",
             register: "Create your account",
             reset: "Reset password",
             code: "Email verification",
           }[action as string]
         }
       </h2>
-      {ctx.google && action === "login" && (
+      {ctx.google && ["login", "register"].includes(action) && (
         <button
           type="button"
           className="soft"
@@ -70,7 +85,7 @@ export function Account({ ctx }: { ctx: Row }) {
             location.assign(new URL("/api/google", location.origin))
           }
         >
-          Sign in with linked Google account
+          Continue with Google
         </button>
       )}
       {me && (
@@ -82,17 +97,44 @@ export function Account({ ctx }: { ctx: Row }) {
           Portfolio, privacy and devices
         </button>
       )}
-      {action === "code"
-        ? field("Email code", "code")
-        : !me && field("Email", "email", { type: "email" })}
-      {!me &&
-        action !== "reset" &&
+      {action === "otp" && (
+        <p>
+          For verified learners. If you use two-step verification, sign in with
+          your password.
+        </p>
+      )}
+      {action === "code" ? (
+        <>
+          <p>
+            If eligible, you’ll receive a code at <strong>{d.email}</strong>.
+            Use it here within 10 minutes. Check spam too.
+          </p>
+          {field("Six-digit email code", "code", {
+            inputMode: "numeric",
+            pattern: "[0-9]{6}",
+            maxLength: 6,
+            autoComplete: "one-time-code",
+          })}
+        </>
+      ) : (
+        !me &&
+        action !== "googleRegister" &&
+        field("Email", "email", { type: "email", autoComplete: "email" })
+      )}
+      {(["login", "register"].includes(action) ||
+        (action === "code" && resetting)) &&
         field(
           action === "code"
-            ? "New password (reset only)"
+            ? "New password · 12+ characters"
             : "Password · 12+ characters",
           "password",
-          { type: "password", minLength: 12, required: action !== "code" },
+          {
+            type: "password",
+            minLength: 12,
+            maxLength: 128,
+            autoComplete:
+              action === "login" ? "current-password" : "new-password",
+          },
         )}
       {details && (
         <>
@@ -133,10 +175,12 @@ export function Account({ ctx }: { ctx: Row }) {
           )}
         </>
       )}
-      <button className="primary">
+      <button disabled={sending} className="primary">
         {
           {
             login: "Sign in",
+            otp: "Send sign-in code",
+            googleRegister: "Join SkillBoost",
             register: "Join SkillBoost",
             reset: "Send reset code",
             code: "Verify",
@@ -147,16 +191,19 @@ export function Account({ ctx }: { ctx: Row }) {
       {!me ? (
         <div className="row">
           {action !== "login" ? (
-            <button type="button" onClick={() => change("login")}>
+            <button type="button" onClick={() => switchTo("login")}>
               Sign in
             </button>
           ) : (
             <>
-              <button type="button" onClick={() => change("reset")}>
+              <button type="button" onClick={() => switchTo("otp")}>
+                Use email code
+              </button>
+              <button type="button" onClick={() => switchTo("reset")}>
                 Forgot password?
               </button>
               {flags.registration && (
-                <button type="button" onClick={() => change("register")}>
+                <button type="button" onClick={() => switchTo("register")}>
                   Create account
                 </button>
               )}
@@ -286,7 +333,29 @@ export function Editor({ ctx }: { ctx: Row }) {
                 <option key={t.id}>{t.name}</option>
               ))}
           </datalist>
-          {field("Topic", "topic")}
+          {field("Topic", "topic", { list: "topic-names" })}
+          <datalist id="topic-names">
+            {ctx.topics
+              ?.filter(
+                (t: Row) => t.domain === Number(d.domain) && t.tech === d.tech,
+              )
+              .map((t: Row) => (
+                <option key={t.name} value={t.name}>
+                  {t.prerequisite}
+                </option>
+              ))}
+          </datalist>
+          {ctx.topics
+            ?.filter(
+              (t: Row) =>
+                t.domain === Number(d.domain) &&
+                t.tech === d.tech &&
+                t.name === d.topic &&
+                t.prerequisite,
+            )
+            .map((t: Row) => (
+              <small key={t.name}>Prerequisite · {t.prerequisite}</small>
+            ))}
           {field("Difficulty", "difficulty", {
             options: ["Beginner", "Intermediate", "Advanced"],
           })}
@@ -565,7 +634,10 @@ export function Plans({ ctx }: { ctx: Row }) {
                             x +
                               " editor by username. Editors can see this plan and change completion.",
                           );
-                          if (handle) run(x, { handle });
+                          if (handle)
+                            run(x === "revoke" ? "removeEditor" : x, {
+                              handle,
+                            });
                         }}
                       >
                         {x} editor

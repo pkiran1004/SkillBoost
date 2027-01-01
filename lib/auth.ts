@@ -1,6 +1,15 @@
 import { z } from "zod";
-import nodemailer from "nodemailer";
-import { check, hash, token, secret, matches, type DB } from "./db";
+import { randomInt } from "node:crypto";
+import { sendCode, type Purpose } from "./mail";
+import {
+  requiresVerification,
+  check,
+  hash,
+  token,
+  secret,
+  matches,
+  type DB,
+} from "./db";
 export const profile = z.object({
   name: z.string().trim().min(1).max(70),
   private: z.boolean(),
@@ -48,26 +57,19 @@ export async function login({ q, one, agent }: DB, uid: number) {
 export async function auth(db: DB, a: string, b: any, flags: any) {
   const { q, one, sid } = db;
   const password = z.string().min(12).max(128);
-  async function send(uid: number, email: string, purpose: string) {
-    check(
-      process.env.SMTP_URL && process.env.MAIL_FROM,
-      "Email delivery is not configured.",
-    );
-    const code = token();
+  const emailSchema = z.email().max(254).toLowerCase();
+  async function send(uid: number, email: string, purpose: Purpose) {
+    const challengeId = token();
+    const code = randomInt(1000000).toString().padStart(6, "0");
+    await q("DELETE FROM sessions WHERE uid=? AND purpose=?", uid, purpose);
     await q(
-      "INSERT INTO sessions VALUES(?,?,?,DATE_ADD(NOW(),INTERVAL 15 MINUTE))",
-      hash(code),
+      "INSERT INTO sessions VALUES(?,?,?,DATE_ADD(NOW(),INTERVAL 10 MINUTE))",
+      hash(challengeId + ":" + code),
       uid,
       purpose,
     );
-    await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
-      from: process.env.MAIL_FROM,
-      to: email,
-      subject: "SkillBoost " + purpose,
-      text:
-        "Enter this single-use code within 15 minutes in SkillBoost. Never share it.\n" +
-        code,
-    });
+    await sendCode(email, purpose, code);
+    return { challenge: true, challengeId };
   }
   if (a === "logout") {
     await q("DELETE FROM sessions WHERE token=?", sid);
@@ -76,13 +78,23 @@ export async function auth(db: DB, a: string, b: any, flags: any) {
   if (a === "code") {
     const row = await one(
       "SELECT s.* FROM sessions s JOIN users u ON u.id=s.uid WHERE token=? AND expires>NOW() AND purpose!='login' AND u.disabled=0 FOR UPDATE",
-      hash(z.string().length(64).parse(b.code)),
+      hash(
+        z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .parse(b.challengeId) +
+          ":" +
+          z
+            .string()
+            .regex(/^[0-9]{6}$/)
+            .parse(b.code),
+      ),
     );
     check(row, "Invalid or expired code");
     await q("DELETE FROM sessions WHERE token=?", row.token);
     if (row.purpose === "reset") {
       await q(
-        "UPDATE users SET secret=? WHERE id=?",
+        "UPDATE users SET verified=1,secret=? WHERE id=?",
         await secret(password.parse(b.password)),
         row.uid,
       );
@@ -91,13 +103,34 @@ export async function auth(db: DB, a: string, b: any, flags: any) {
     }
     if (row.purpose === "verify") {
       await q("UPDATE users SET verified=1 WHERE id=?", row.uid);
-      return { message: "Verified. Sign in now." };
-    }
+    } else if (row.purpose === "otp") {
+      check(
+        await one(
+          "SELECT u.id FROM users u LEFT JOIN preferences p ON p.uid=u.id WHERE u.id=? AND u.role='learner' AND u.verified=1 AND COALESCE(p.mfa,0)=0",
+          row.uid,
+        ),
+      );
+    } else check(row.purpose === "second");
+
     return login(db, row.uid);
   }
-  const email = z.email().max(254).toLowerCase().parse(b.email);
-  const verify = process.env.REQUIRE_VERIFICATION !== "0";
-  if (a === "register") {
+  const google = a === "googleRegister";
+  const pending = google
+    ? await one(
+        "SELECT * FROM google_signup WHERE ticket=? AND expires>NOW() FOR UPDATE",
+        hash(b.ticket),
+      )
+    : null;
+  if (google)
+    check(
+      process.env.GOOGLE_CLIENT_ID &&
+        process.env.GOOGLE_CLIENT_SECRET &&
+        pending,
+      "Google registration expired. Start again.",
+    );
+  const email = emailSchema.parse(google ? pending.email : b.email);
+  const verify = requiresVerification();
+  if (a === "register" || google) {
     check(
       flags.registration && b.consent === true,
       "Registration closed or consent missing",
@@ -111,36 +144,45 @@ export async function auth(db: DB, a: string, b: any, flags: any) {
       handle.parse(b.handle),
       p.name,
       email,
-      await secret(password.parse(b.password)),
+      google ? null : await secret(password.parse(b.password)),
       p.category,
       p.domain,
       p.private,
       p.bio,
       p.interests,
     );
+    if (google) {
+      await q(
+        "INSERT INTO identities VALUES(?,?)",
+        r.insertId,
+        pending.subject,
+      );
+      await q("UPDATE users SET verified=1 WHERE id=?", r.insertId);
+      await q("DELETE FROM google_signup WHERE ticket=?", pending.ticket);
+      return login(db, r.insertId);
+    }
     if (!verify) return login(db, r.insertId);
-    await send(r.insertId, email, "verify");
-    return { challenge: true };
+    return send(r.insertId, email, "verify");
   }
   const u = await one(
-    "SELECT * FROM users WHERE email=? AND disabled=0",
+    "SELECT * FROM users WHERE email=? AND disabled=0 FOR UPDATE",
     email,
   );
-  if (a === "reset") {
-    if (u) await send(u.id, email, "reset");
-    return { challenge: true };
+  const protectedLogin =
+    u &&
+    (u.role !== "learner" ||
+      (await one("SELECT mfa FROM preferences WHERE uid=?", u.id))?.mfa);
+  if (a === "reset" || a === "otp") {
+    if (u && (a === "reset" || (u.verified && !protectedLogin)))
+      return send(u.id, email, a);
+    return { challenge: true, challengeId: token() };
   }
   check(
     (await matches(password.parse(b.password), u?.secret || "invalid")) && u,
     "Check your sign-in details",
   );
-  if (
-    (verify && !u.verified) ||
-    (await one("SELECT mfa FROM preferences WHERE uid=?", u.id))?.mfa ||
-    ["admin", "super", "moderator"].includes(u.role)
-  ) {
-    await send(u.id, email, u.verified ? "second" : "verify");
-    return { challenge: true };
-  }
+  if (!u.verified && (verify || protectedLogin))
+    return send(u.id, email, "verify");
+  if (protectedLogin) return send(u.id, email, "second");
   return login(db, u.id);
 }

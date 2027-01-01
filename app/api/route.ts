@@ -33,20 +33,24 @@ export async function POST(req: NextRequest) {
       { q, one } = db;
     const authAction = [
       "login",
+      "otp",
+      "googleRegister",
       "register",
       "reset",
       "logout",
       "code",
     ].includes(a);
     if (
-      ["register", "login", "reset", "code"].includes(a) &&
+      ["register", "login", "reset", "otp", "googleRegister", "code"].includes(
+        a,
+      ) &&
       process.env.TRUSTED_CLIENT_IP_HEADER
     ) {
       const address = req.headers.get(process.env.TRUSTED_CLIENT_IP_HEADER);
       check(address, "Missing trusted proxy header");
       const bucket = "auth-" + hash(address + Math.floor(Date.now() / 600000));
       await q(
-        "INSERT INTO limits_store VALUES(?,1,NOW()+INTERVAL 10 MINUTE) ON DUPLICATE KEY UPDATE hits=hits+1",
+        "INSERT INTO limits_store VALUES(?,1,NOW()+INTERVAL 20 MINUTE) ON DUPLICATE KEY UPDATE hits=hits+1",
         bucket,
       );
       check(
@@ -56,19 +60,24 @@ export async function POST(req: NextRequest) {
         429,
       );
     }
-    if (authAction || a === "follow") {
+    if (
+      (authAction && a !== "logout" && a !== "googleRegister") ||
+      a === "follow"
+    ) {
       const bucket = hash(
         a +
-          String(b.email || b.handle || "").toLowerCase() +
-          Math.floor(Date.now() / 600000),
+          (a === "code"
+            ? String(b.challengeId)
+            : String(a === "follow" ? b.handle : b.email).toLowerCase() +
+              Math.floor(Date.now() / 600000)),
       );
       await q(
-        "INSERT INTO limits_store VALUES(?,1,NOW()+INTERVAL 10 MINUTE) ON DUPLICATE KEY UPDATE hits=hits+1",
+        "INSERT INTO limits_store VALUES(?,1,NOW()+INTERVAL 20 MINUTE) ON DUPLICATE KEY UPDATE hits=hits+1",
         bucket,
       );
       check(
         (await one("SELECT hits FROM limits_store WHERE bucket=?", bucket))
-          .hits <= 25,
+          .hits <= (a === "code" ? 5 : ["otp", "reset"].includes(a) ? 3 : 15),
         "Try later",
         429,
       );
@@ -123,8 +132,18 @@ export async function POST(req: NextRequest) {
       data = {
         me: me || null,
         site: await one("SELECT * FROM platform WHERE id=1"),
+        pendingGoogle:
+          !id && req.cookies.has("sbJoin")
+            ? !!(await one(
+                "SELECT ticket FROM google_signup WHERE ticket=? AND expires>NOW()",
+                hash(req.cookies.get("sbJoin")!.value),
+              ))
+            : false,
         google: !!(
           process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+        ),
+        topics: await q(
+          "SELECT t.name,t.prerequisite,x.domain,x.name tech FROM topics t JOIN technologies x ON t.technology=x.id WHERE x.active=1 ORDER BY t.name",
         ),
         technologies: await q("SELECT * FROM technologies ORDER BY name"),
         folders: id
@@ -162,6 +181,8 @@ export async function POST(req: NextRequest) {
       ].includes(a)
     )
       data = await community(db, a, b, me, flags);
+    else if (a === "revoke" && b.handle !== undefined)
+      data = await plans(db, "removeEditor", b, id, flags);
     else if (
       [
         "preferences",
@@ -191,7 +212,13 @@ export async function POST(req: NextRequest) {
       ].includes(a)
     )
       data = await materials(db, me, a, b, flags, removed);
-    else if (authAction) data = await auth(db, a, b, flags);
+    else if (authAction)
+      data = await auth(
+        db,
+        a,
+        { ...b, ticket: req.cookies.get("sbJoin")?.value || "" },
+        flags,
+      );
     else if (
       [
         "profile",
@@ -237,7 +264,14 @@ export async function POST(req: NextRequest) {
     )
       data = await cards(db, a, b, me, flags, cleanup);
     else if (
-      ["plans", "plan", "invite", "revoke", "task", "reschedule"].includes(a)
+      [
+        "plans",
+        "plan",
+        "invite",
+        "removeEditor",
+        "task",
+        "reschedule",
+      ].includes(a)
     )
       data = await plans(db, a, b, id, flags);
     else if (
@@ -249,6 +283,7 @@ export async function POST(req: NextRequest) {
         "role",
         "domain",
         "toggleDomain",
+        "bulkTopics",
       ].includes(a)
     )
       data = await admin(db, a, b, me, flags);
@@ -306,6 +341,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json(payload, {
       headers: { "Cache-Control": "private, no-store" },
     });
+    if (a === "googleRegister") res.cookies.delete("sbJoin");
     if (cookie !== undefined)
       res.cookies.set("sb", cookie, {
         httpOnly: true,

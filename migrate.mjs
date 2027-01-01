@@ -18,7 +18,12 @@ try {
       process.argv[3],
     );
   } else if (process.argv[2] === "clean") {
-    for (const table of ["sessions", "limits_store", "oauth_states"])
+    for (const table of [
+      "sessions",
+      "limits_store",
+      "oauth_states",
+      "google_signup",
+    ])
       await q("DELETE FROM " + table + " WHERE expires<NOW() LIMIT 500");
     if (process.env.MEDIA_DIR && isAbsolute(process.env.MEDIA_DIR)) {
       for (const { storageKey } of await q(

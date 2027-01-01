@@ -26,3 +26,9 @@ The 0.2 migration adds materials keyed by an internal ID, with separate random p
 ## Version 0.3
 
 Run npm run db before starting the new build. See schema.sql for keys and indexes. New tables store preferences, device and OAuth state, platform metadata, activities, quizzes, challenge results, collections, file history and policy, drafts, polls, reposts, collaborators, slides, encrypted conversations, duels and report resolutions. Preserve the original messaging key separately when moving databases.
+
+## 0.4 migration
+
+The topics table associates technology names with topics and prerequisite hints. The google_signup table stores a hashed ticket, subject, email and ten-minute expiry while a new Google user completes the profile. Successful completion consumes the ticket. The identities table links a Google subject to one user. Google-only users have a null password digest until they complete recovery.
+
+The sessions table also holds short-lived digests for verify, reset, second and otp. Only login rows authenticate requests. Run node migrate.mjs clean regularly to remove expired records.

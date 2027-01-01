@@ -1,3 +1,4 @@
+import { mailReady } from "./mail";
 import { z } from "zod";
 import { check, type DB, matches } from "./db";
 import { upload } from "./media";
@@ -49,6 +50,10 @@ export async function settings(
     return {};
   }
   if (a === "disconnect") {
+    check(
+      (await one("SELECT secret FROM users WHERE id=?", id)).secret,
+      "Set a password using Forgot password before disconnecting Google.",
+    );
     await q("DELETE FROM identities WHERE uid=?", id);
     return {};
   }
@@ -73,13 +78,13 @@ export async function settings(
   if (a === "mfa") {
     const row = await one("SELECT secret,verified FROM users WHERE id=?", id);
     check(
-      await matches(z.string().max(128).parse(b.password), row.secret),
+      row.secret &&
+        (await matches(z.string().max(128).parse(b.password), row.secret)),
       "Check your password",
     );
     check(
-      !b.enabled ||
-        (row.verified && process.env.SMTP_URL && process.env.MAIL_FROM),
-      "Verify your email and configure SMTP first.",
+      !b.enabled || (row.verified && mailReady()),
+      "Verify your email and configure mail first.",
     );
     await q(
       "INSERT INTO preferences(uid,mfa) VALUES(?,?) ON DUPLICATE KEY UPDATE mfa=VALUES(mfa)",

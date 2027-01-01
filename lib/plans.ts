@@ -66,7 +66,7 @@ export async function plans(
     num.parse(b.id),
   );
   check(p && p.rev === b.rev, "Plan changed. Refresh and retry.", 409);
-  if (a === "invite" || a === "revoke") {
+  if (a === "invite" || a === "removeEditor") {
     check(p.owner === id && f.sharing);
     const u = await one(
       "SELECT id FROM users WHERE handle=? AND disabled=0",

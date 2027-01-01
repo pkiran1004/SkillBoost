@@ -15,6 +15,7 @@ Copy .env.example to .env using `copy .env.example .env` in Windows Command Prom
 | DATABASE_URL | mysql://USER:PASSWORD@HOST:3306/DATABASE, with URL-encoded credentials |
 | APP_URL | http://localhost:3000 without a trailing slash. Open this exact origin. |
 | MEDIA_DIR | Absolute writable directory outside the checkout and web root. Windows example C:\SkillBoostData\media |
+| BREVO_API_KEY | Server-only transactional API key. Takes priority over SMTP_URL. |
 | SMTP_URL | Authenticated TLS mail transport URL. Use a test mail sink locally. |
 | MAIL_FROM | Authorized sender address |
 | REQUIRE_VERIFICATION | 1 for email verification. Only for isolated local tests, 0 permits learner signup without mail. Privileged login always requires mail. |
@@ -24,7 +25,7 @@ npm run db
 npm run dev
 ~~~
 
-Open http://localhost:3000 and check /api/health. Choose Sign in → Create account. Use at least 12 characters for the password. Enter the emailed code and then sign in. Stop development before running a production build.
+Open http://localhost:3000 and check /api/health. Choose Sign in → Create account. Use at least 12 characters for the password. Enter the emailed code to start your session. Stop development before running a production build.
 
 ~~~sh
 npm run check
@@ -51,4 +52,28 @@ Optional configuration is in .env.example. Keep every private setting outside Gi
 * Set SB_BACKUP_DIR to a protected, persistent absolute path outside MEDIA_DIR, the checkout and all web roots. See HOSTINGER_DEPLOYMENT.md for the restore procedure.
 * Set CLAMSCAN_PATH only to an operator-controlled ClamAV clamscan executable with current signatures. A configured scanner failure blocks document upload. With no scanner configured, file type and structure checks still run. Do not assume shared hosting includes a scanner.
 * TRUSTED_CLIENT_IP_HEADER is optional. Use it only for a proxy that overwrites the corresponding header with the actual client address and rejects direct origin access. Also set request limits on the hosting edge.
-* To configure Google, create a web OAuth client with the exact redirect URI APP_URL/api/google. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and restart. A verified learner signs in with a password first, then links a verified Google account with the same address under Privacy. The callback checks state, nonce, audience and account identity. Linked sign-in is restricted to learners without email second factor. Admin and protected users continue to sign in with password and email code. See [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
+
+## Email and Google
+
+### Brevo Free
+
+1. In Brevo, enable transactional sending, complete sender verification and configure domain authentication for the sending domain. Use the [transactional email API](https://developers.brevo.com/reference/send-transac-email). Check the remaining daily quota in your account before inviting testers.
+2. Create a server API key. Enter it in the hosting secrets panel or local .env. Use the bare verified sender address. Replace the examples below. Keep the key out of browser variables, screenshots and Git.
+3. Restart the server. Register a test learner and verify the SkillBoost sender, subject, code and expiry in both HTML and plain text. Try a reset and check that the old browser session no longer works.
+
+~~~dotenv
+BREVO_API_KEY=replace-with-server-api-key
+MAIL_FROM=accounts@example.org
+REQUIRE_VERIFICATION=1
+~~~
+
+If the API key is empty, SMTP_URL is used instead. A Brevo error returns a delivery failure without retrying over SMTP. Check API permissions, sender verification, quota, transactional logs and delivery blocks. For local development use a test SMTP inbox. The verification override works only on HTTP localhost or 127.0.0.1 with REQUIRE_VERIFICATION=0. Keep verification enabled for real users.
+
+### Google
+
+1. Configure the [Google consent screen and web OAuth client](https://developers.google.com/identity/openid-connect/openid-connect). Add test accounts if the client is in testing.
+2. Register the exact callback `http://localhost:3000/api/google` for local development or `https://your-domain.example/api/google` for hosting. APP_URL must match that origin without a trailing slash.
+3. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server and restart. Keep passwords and codes available for administrators and learners who turned on two-step verification.
+4. Test a fresh Google address, finish the profile within ten minutes and sign out. Sign in again with the same Google account. To connect an existing verified account, sign in normally and open Privacy → Link Google. Matching addresses alone never merge accounts.
+
+A callback failure returns to Settings. Confirm the redirect URI, cookies, account verification, maintenance state and registration switch. Keep OAuth parameters out of access logs. Schedule `node migrate.mjs clean` to remove expired sessions, tickets and rate-limit records.

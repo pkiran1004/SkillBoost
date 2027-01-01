@@ -71,6 +71,7 @@ const modes: Record<string, string> = {
   interview: "Interview",
 };
 export default function Workspace() {
+  const [adminQuery, queryAdmin] = useState({ search: "", page: 0, days: 30 });
   const [folder, sort] = useState(""),
     [focusMode, present] = useState(false);
   const [kind, format] = useState(""),
@@ -106,6 +107,10 @@ export default function Workspace() {
   }
   useEffect(() => {
     go(location.pathname, false);
+    if (location.search.includes("google=unavailable"))
+      say(
+        "Google unavailable. Sign in with your password and link Google in Privacy.",
+      );
     theme(localStorage.theme === "dark");
     const pop = () => go(location.pathname, false),
       toast = (e: any) => say(e.detail),
@@ -155,7 +160,7 @@ export default function Workspace() {
       }
       if (page === "people") get("people", { search });
       if (["notifications", "inbox"].includes(page) && user) get("inbox");
-      if (page === "admin" && user) get("admin");
+      if (page === "admin" && user) get("admin", adminQuery);
       if (mode && !extra.creator?.locked)
         get("feed", {
           mode,
@@ -195,9 +200,24 @@ export default function Workspace() {
   const reload = useEffectEvent(() => load());
   useEffect(() => {
     reload();
-  }, [path, tab, domain, search, refresh, kind, difficulty, folder]);
+  }, [
+    path,
+    tab,
+    domain,
+    search,
+    refresh,
+    kind,
+    difficulty,
+    folder,
+    adminQuery,
+  ]);
   async function act(a: string, b: Row = {}) {
-    if (!me && !["login", "register", "reset", "code"].includes(a)) {
+    if (
+      !me &&
+      !["login", "googleRegister", "otp", "register", "reset", "code"].includes(
+        a,
+      )
+    ) {
       go("/settings");
       return;
     }
@@ -216,14 +236,23 @@ export default function Workspace() {
         return r;
       if (r.challenge || r.message) return r;
       if (
-        ["login", "register", "code", "logout", "erase", "block"].includes(a)
+        [
+          "login",
+          "googleRegister",
+          "otp",
+          "register",
+          "code",
+          "logout",
+          "erase",
+          "block",
+        ].includes(a)
       ) {
         start({});
         put({});
         go(
           page === "materials" &&
             slug &&
-            ["login", "code", "register"].includes(a)
+            ["login", "googleRegister", "code", "register"].includes(a)
             ? "/materials/" + slug
             : "/",
         );
@@ -250,6 +279,8 @@ export default function Workspace() {
   }
   const ctx: Row = {
     ...data,
+    adminQuery,
+    queryAdmin,
     gid: Number(slug),
     go,
     act,
@@ -888,8 +919,128 @@ export default function Workspace() {
   );
 }
 function Admin({ ctx: c }: { ctx: Row }) {
+  const { adminQuery: f, queryAdmin: set } = c;
+  const [term, search] = useState(f.search),
+    [domain, choose] = useState(c.domains[0]?.id),
+    [lines, write] = useState("");
+  const metrics = Object.keys(c.periods[0]);
+  const rows = metrics.map((k) => [
+    k,
+    c.periods[0][k] ?? "—",
+    c.periods[1][k] ?? "—",
+  ]);
   return (
     <div className="stack">
+      <section className="panel stack">
+        <h2>Activity comparison</h2>
+        <select
+          aria-label="Reporting window"
+          value={f.days}
+          onChange={(e) => set({ ...f, days: +e.target.value })}
+        >
+          {[7, 30, 90].map((n) => (
+            <option value={n} key={n}>
+              Last {n} days
+            </option>
+          ))}
+        </select>
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Current</th>
+              <th>Previous</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row[0]}>
+                {row.map((v, i) => (
+                  <td key={i}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <small>
+          Accuracy is the percentage of correct private quiz answers. Learners
+          are unique study participants.
+        </small>
+        <button
+          onClick={() => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(
+              new Blob(
+                [
+                  [
+                    "metric,current_" +
+                      f.days +
+                      "_days,previous_" +
+                      f.days +
+                      "_days",
+                    ...rows.map((r) => r.join(",")),
+                  ].join("\r\n"),
+                ],
+                { type: "text/csv" },
+              ),
+            );
+            a.download = "skillboost-activity.csv";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          }}
+        >
+          Export comparison CSV
+        </button>
+        <details>
+          <summary>Popular fields and card totals</summary>
+          <h3>Live cards in this period</h3>
+          {c.popularity.map((r: Row) => (
+            <p key={r.name}>
+              {r.name} · {r.total}
+            </p>
+          ))}
+          <h3>All cards by status</h3>
+          {c.distribution.map((r: Row) => (
+            <p key={r.kind + r.status}>
+              {r.kind} · {r.status} · {r.total}
+            </p>
+          ))}
+        </details>
+      </section>
+      <form
+        className="panel stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          set({ ...f, search: term, page: 0 });
+        }}
+      >
+        <label>
+          Search accounts, public posts and audit actions
+          <input
+            value={term}
+            maxLength={90}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        <div className="row">
+          <button>Search</button>
+          <button
+            type="button"
+            disabled={!f.page}
+            onClick={() => set({ ...f, page: f.page - 1 })}
+          >
+            Previous
+          </button>
+          Page {f.page + 1}
+          <button
+            type="button"
+            disabled={!c.more}
+            onClick={() => set({ ...f, page: f.page + 1 })}
+          >
+            Next
+          </button>
+        </div>
+      </form>
       <div className="grid2">
         {Object.entries(c.metrics).map(([k, v]) => (
           <div className="panel" key={k}>
@@ -910,6 +1061,49 @@ function Admin({ ctx: c }: { ctx: Row }) {
           </details>
           <details className="panel">
             <summary>Categories</summary>
+            <h3>Import topics</h3>
+            <select
+              aria-label="Import category"
+              value={domain}
+              onChange={(e) => choose(+e.target.value)}
+            >
+              {c.domains.map((d: Row) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <label>
+              One line per topic · Technology | Topic | Optional prerequisite
+              <textarea
+                value={lines}
+                onChange={(e) => write(e.target.value)}
+                placeholder="Docker | Networks | Containers"
+              />
+            </label>
+            <button
+              onClick={() => {
+                const entries = lines
+                  .split("\n")
+                  .filter((x) => x.trim())
+                  .map((x) => {
+                    const [tech, topic, prerequisite = ""] = x.split("|");
+                    return { tech, topic, prerequisite };
+                  });
+                if (lines.split("\n").some((x) => x.split("|").length > 3))
+                  return notice("Use at most three columns.");
+                if (
+                  confirm(
+                    "Import " +
+                      entries.length +
+                      " topics and update matching prerequisites?",
+                  )
+                )
+                  c.act("bulkTopics", { domain, entries });
+              }}
+            >
+              Import up to 100 topics
+            </button>
             <button
               className="primary"
               onClick={() => {
@@ -960,14 +1154,20 @@ function Admin({ ctx: c }: { ctx: Row }) {
       <details className="panel">
         <summary>Public posts</summary>
         {c.posts.map((x: Row) => (
-          <button key={x.id} onClick={() => c.act("moderate", { id: x.id })}>
-            {x.status === "pending"
-              ? "Approve"
-              : x.status === "hidden"
-                ? "Restore"
-                : "Hide"}{" "}
-            #{x.id} · {x.title}
-          </button>
+          <details key={x.id}>
+            <summary>
+              {x.status} · {x.title}
+            </summary>
+            <p style={{ whiteSpace: "pre-wrap" }}>{x.body}</p>
+            <button onClick={() => c.act("moderate", { id: x.id })}>
+              {x.status === "pending"
+                ? "Approve"
+                : x.status === "hidden"
+                  ? "Restore"
+                  : "Hide"}{" "}
+              #{x.id} · {x.title}
+            </button>
+          </details>
         ))}
       </details>
       <details className="panel">

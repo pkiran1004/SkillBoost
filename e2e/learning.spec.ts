@@ -200,3 +200,30 @@ test("mobile hub, daily session, global search, portfolio and planning", async (
   await page.getByText("Create dated plan").click();
   await expect(page.getByText("DevOps · 0%")).toBeVisible();
 });
+test("revoking plan editor access leaves sessions intact", async ({
+  browser,
+}) => {
+  const a = await browser.newContext(),
+    b = await browser.newContext();
+  await signup(a, "planwriter");
+  await signup(b, "planfriend");
+  await ok(a, "plan", {
+    title: "Containers",
+    start: "2030-01-01",
+    deadline: "2030-01-10",
+    weekday: 90,
+    weekend: 90,
+    topics: "Docker",
+    level: "Beginner",
+    interview: false,
+  });
+  const { id, rev } = (await ok(a, "plans")).plans[0],
+    info = { id, rev, handle: "planfriend" };
+  await ok(a, "invite", info);
+  expect((await ok(b, "plans")).plans).toHaveLength(1);
+  await ok(a, "removeEditor", info);
+  expect((await ok(b, "plans")).plans).toHaveLength(0);
+  expect((await ok(a, "plans")).plans).toHaveLength(1);
+  await a.close();
+  await b.close();
+});

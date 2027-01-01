@@ -43,6 +43,14 @@ export async function matches(password: string, stored: string) {
     timingSafeEqual(Buffer.from(digest), Buffer.from(stored))
   );
 }
+export function requiresVerification() {
+  return (
+    process.env.REQUIRE_VERIFICATION !== "0" ||
+    !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(
+      process.env.APP_URL || "",
+    )
+  );
+}
 export function context(c: PoolConnection, req: NextRequest) {
   const q = async (query: string, ...args: any[]) =>
     (await c.execute(query, args))[0] as any;
@@ -56,8 +64,9 @@ export function context(c: PoolConnection, req: NextRequest) {
     agent: (req.headers.get("user-agent") || "Unknown device").slice(0, 200),
     session: () =>
       one(
-        "SELECT u.id,u.handle,u.name,u.role,u.private,u.category,u.domain,u.bio,u.interests,u.verified FROM users u JOIN sessions s ON s.uid=u.id WHERE s.token=? AND s.purpose='login' AND s.expires>NOW() AND u.disabled=0 FOR UPDATE",
+        "SELECT u.id,u.handle,u.name,u.role,u.private,u.category,u.domain,u.bio,u.interests,u.verified FROM users u JOIN sessions s ON s.uid=u.id WHERE s.token=? AND s.purpose='login' AND s.expires>NOW() AND u.disabled=0 AND (u.verified=1 OR ?=0) FOR UPDATE",
         sid,
+        Number(requiresVerification()),
       ),
   };
 }
